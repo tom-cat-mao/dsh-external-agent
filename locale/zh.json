@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "外部智能体集群 (External Agent)",
+    "description": "把编码任务派发给外部 agent CLI（pi、codex、claude、kimi、codebuddy、qoder、dsh），支持中途引导、后续追问、worktree 隔离、模板和实时 Web 集群面板。"
+  }
+}

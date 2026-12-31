@@ -1,0 +1,11 @@
+node_modules
+*.log
+.DS_Store
+dist/
+lib/
+.dsh/
+.external-agent/
+dist-dsh-plugin/
+*.tgz
+bun.lock
+.ea-research/
