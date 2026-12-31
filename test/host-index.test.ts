@@ -7,6 +7,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import type { ConnectionFetchRoute } from "@deepseek-ai/dsh-client-connection";
 import * as plugin from "../src/index.ts";
 import { finalizeHooks, taskRegistry } from "../src/hub/registry.ts";
+import { verifyExec } from "../src/platform/verify-exec.ts";
 import { toolListHooks } from "../src/platform/tool-list-hooks.ts";
 import type { Task } from "../src/hub/shared.ts";
 
@@ -190,7 +191,7 @@ test("apply mounts skill, commands, prompt guidance, lazy tools and HTTP routes 
 		assert.equal(m.routes.size, 3, "3 fleet HTTP/SSE routes mounted via mock connection");
 		assert.equal(typeof toolListHooks.forOwner, "function");
 		assert.equal(typeof finalizeHooks.exec, "function");
-		assert.notEqual(finalizeHooks.exec, prevExec);
+		assert.equal(finalizeHooks.exec, verifyExec, 'apply must install bounded verifyExec');
 		assert.notEqual(taskRegistry.notifyFleet, prevNotifyFleet);
 		assert.equal(process.listenerCount("exit"), prevExitCount + 1, "exit guard listener added");
 

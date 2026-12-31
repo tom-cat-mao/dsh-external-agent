@@ -27,13 +27,13 @@ import { createDshToolDefinitions, runHubTool } from "./platform/tool-runner.ts"
 import {
 	UNOWNED_OWNER_ID,
 	createDshHostBridge,
-	createVerifyExec,
 	getAgentById,
 	resolveSessionCwd,
 	sessionDirForOwner,
 	type AgentLike,
 } from "./platform/host-bridge.ts";
 import { createLazyToolController, readLazyFlag } from "./platform/lazy-tools.ts";
+import { killActiveVerifyProcesses, verifyExec } from "./platform/verify-exec.ts";
 import { registerExternalSkill } from "./platform/skills.ts";
 import { registerPromptGuidance } from "./platform/prompt-guidance.ts";
 import { registerExternalCommands } from "./platform/commands.ts";
@@ -76,7 +76,6 @@ export function apply(
 	let tornDown = false;
 
 	const prevExec = finalizeHooks.exec;
-	const verifyExec = createVerifyExec();
 	finalizeHooks.exec = verifyExec;
 
 	const definitions = createDshToolDefinitions({
@@ -211,13 +210,33 @@ export function apply(
 	cleanups.push(disposeHttp);
 
 	const onExit = (): void => {
+		killActiveVerifyProcesses();
+		const killPidGroup = (pid: number | undefined): void => {
+			if (typeof pid !== "number" || pid <= 0) return;
+			if (process.platform !== "win32") {
+				try {
+					process.kill(-pid, "SIGKILL");
+					return;
+				} catch {
+					// Fall back to killing just the child pid.
+				}
+			}
+			try {
+				process.kill(pid, "SIGKILL");
+			} catch {
+				// Already gone.
+			}
+		};
 		for (const task of taskRegistry.tasks.values()) {
 			try {
+				const driverPid = (task.driver as unknown as { proc?: { pid?: number } | null } | undefined)?.proc?.pid;
+				killPidGroup(driverPid);
 				task.driver?.kill?.();
 			} catch {
 				// Best-effort driver kill on process exit.
 			}
 			try {
+				killPidGroup(task.proc?.pid);
 				task.proc?.kill?.("SIGKILL");
 			} catch {
 				// Best-effort child kill on process exit.

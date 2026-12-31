@@ -155,11 +155,7 @@ test("all 7 hub tool schemas convert and build defineTool definitions with exact
 		assert.equal("guidance" in def, false);
 		assert.ok(def.output && typeof def.output.render === "function");
 		assert.ok(def.output.schema);
-		if (def.name === "external_agent_wait") {
-			assert.equal("isConcurrencySafe" in def, false);
-		} else {
-			assert.equal(typeof def.isConcurrencySafe, "function");
-		}
+		assert.equal("isConcurrencySafe" in def, false, `${def.name} must run under dsh's exclusive barrier`);
 	}
 
 	// Required parameter validation still enforced by defineTool on dsh side.

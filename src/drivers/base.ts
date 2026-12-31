@@ -303,6 +303,7 @@ export abstract class JsonRpcConnection extends StdioProcess {
 					this.pending.delete(id);
 					reject(new Error(`${method}: timed out after ${Math.round(timeoutMs / 1000)}s`));
 				}, timeoutMs);
+				entry.timer.unref?.();
 			}
 			this.pending.set(id, entry);
 			this.writeLine(message);

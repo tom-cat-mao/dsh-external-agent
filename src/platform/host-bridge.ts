@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { verifyExec } from "./verify-exec.ts";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { boundContextSummary, createUserMessage, type ContextFormed, type UserMessage } from "@deepseek-ai/dsh-llm";
@@ -44,7 +44,10 @@ export function getAgentById(ctx: unknown, ownerId: string): AgentLike | undefin
 
 export function sessionDirForOwner(ownerId: string): string {
 	const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : join(homedir(), ".dsh");
-	return join(home, "external-agent", encodeURIComponent(ownerId));
+	const encoded = encodeURIComponent(ownerId);
+	// encodeURIComponent('..') === '..'; never emit '.' or '..' path segments.
+	const segment = encoded === "." || encoded === ".." ? `%2E${encoded.slice(1)}` : encoded;
+	return join(home, "external-agent", segment);
 }
 
 export function resolveSessionCwd(ctx: unknown, agent: unknown): string {
@@ -81,72 +84,7 @@ export type VerifyExecFn = (
  * reject; timeouts kill the child's process group and resolve with code 124.
  */
 export function createVerifyExec(): VerifyExecFn {
-	return (command, args, options) =>
-		new Promise((resolvePromise, rejectPromise) => {
-			let child;
-			try {
-				child = spawn(command, args, {
-					cwd: options.cwd,
-					stdio: ["ignore", "pipe", "pipe"],
-					detached: process.platform !== "win32",
-				});
-			} catch (err) {
-				rejectPromise(err);
-				return;
-			}
-			let stdout = "";
-			let stderr = "";
-			let settled = false;
-			let timedOut = false;
-			const cap = 512_000;
-			const timeoutMs =
-				Number.isFinite(options.timeout) && options.timeout > 0 ? options.timeout : 120_000;
-
-			const killTree = (): void => {
-				if (process.platform !== "win32" && typeof child.pid === "number") {
-					try {
-						process.kill(-child.pid, "SIGKILL");
-					} catch {
-						// Group already gone or not permitted.
-					}
-				}
-				try {
-					child.kill("SIGKILL");
-				} catch {
-					// Already exited.
-				}
-			};
-
-			const finish = (code: number): void => {
-				if (settled) return;
-				settled = true;
-				clearTimeout(timer);
-				const errText = timedOut
-					? `${stderr}${stderr.endsWith("\n") || stderr === "" ? "" : "\n"}[verify timed out after ${timeoutMs}ms]`
-					: stderr;
-				resolvePromise({ stdout, stderr: errText, code });
-			};
-
-			const timer = setTimeout(() => {
-				timedOut = true;
-				killTree();
-			}, timeoutMs);
-			timer.unref?.();
-
-			child.stdout?.on("data", (chunk: Buffer | string) => {
-				if (stdout.length < cap) stdout += chunk.toString("utf8");
-			});
-			child.stderr?.on("data", (chunk: Buffer | string) => {
-				if (stderr.length < cap) stderr += chunk.toString("utf8");
-			});
-			child.on("error", (err: Error) => {
-				stderr = stderr ? `${stderr}\n${err.message}` : err.message;
-				finish(1);
-			});
-			child.on("close", (code: number | null) => {
-				finish(timedOut ? 124 : code !== null ? code : 1);
-			});
-		});
+	return verifyExec;
 }
 
 type HubMessage = Parameters<HubHostBridge["sendMessage"]>[0];

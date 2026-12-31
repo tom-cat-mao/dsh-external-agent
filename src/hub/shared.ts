@@ -172,6 +172,7 @@ export interface Task {
 	activatedNow?: boolean;
 	/** Idle reap: kills a persistent session that got no follow-up in time. */
 	idleReapTimer?: ReturnType<typeof setTimeout>;
+	stopReclaimTimer?: ReturnType<typeof setTimeout>;
 	/** False for adapter-refusal rows that never dispatched; undefined (legacy/test rows) counts as dispatched. */
 	dispatched?: boolean;
 	/** Clean one-line brief source: caller's prompt before template wrapping (defaults to `task`). */

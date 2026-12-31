@@ -161,7 +161,9 @@ export async function runHubTool(
 export function createDshToolDefinitions(options: CreateDshToolOptions): ToolDefinition[] {
 	const specs = getToolSpecs();
 	return specs.map((spec: HubToolSpec) => {
-		const safeSpread = spec.name === "external_agent_wait" ? {} : { isConcurrencySafe: () => true };
+		// All external_agent_* calls run under dsh's exclusive barrier: mutating dispatch
+		// checks touch parent-owned state across awaits, and exclusive ordering also
+		// keeps stop/steer/follow_up sequencing deterministic within one model step.
 		const definition = defineTool({
 			name: spec.name,
 			description: spec.description,
@@ -172,9 +174,9 @@ export function createDshToolDefinitions(options: CreateDshToolOptions): ToolDef
 				presentationMeta: (_args, value) => value.details,
 			},
 			host: "independent",
-			...safeSpread,
 			execute: async (args, exec) => {
 				const result = await runHubTool(spec.name, args as unknown as Record<string, unknown>, options.resolveContext(exec));
+				if (result.isError) throw new Error(result.text);
 				return { text: result.text, details: result.details as never };
 			},
 		});

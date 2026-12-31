@@ -91,8 +91,8 @@ export function eventProfileLine(task: Task, during: number): string {
 }
 
 /** Newline-prefixed retained-worktree inventory for status output; "" when there is none. */
-export async function inventorySuffix(): Promise<string> {
-	const line = await retainedWorktreesLine();
+export async function inventorySuffix(ownerId?: string): Promise<string> {
+	const line = await retainedWorktreesLine(ownerId);
 	return line ? `\n${line}` : "";
 }
 

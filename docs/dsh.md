@@ -6,7 +6,7 @@ Contract for delegating to a child DeepSeek Harness CLI (`agent: "dsh"`) from a 
 
 Child `dsh` runs ACP (`dsh --profile acp` with `--patch` overlays) via `AcpDriver`. The headless one-shot adapter exists for `Adapter` shape and unit tests; production tools never select it while the ACP driver exists, so headless-only flags are outside the contract.
 
-Child uses the user's shared `~/.dsh` (profiles, plugins, credentials, sessions). Ambient `DSH_HOME` is stripped/tombstoned for child and probe so all resolve one home. Telemetry follows dsh composition; the plugin sets no telemetry variable.
+Child uses the user's shared `~/.dsh` (profiles, plugins, credentials, sessions). Ambient `DSH_HOME` is stripped/tombstoned for child and probe so all resolve one home. Child `dsh` spawns receive `DSH_TELEMETRY_DISABLED: "1"`.
 
 ## Permission overlay and anchor
 
@@ -17,7 +17,7 @@ Spawn passes `--patch ~/.dsh/cordis.patch.dsh-external-agent.yml` last among `--
 
 `DSH_PERMISSION_MODE` = `read-only`/`workspace-write`/`danger-full-access`. Overlay writes are atomic and replace symlinks rather than follow them.
 
-Offline `dsh --profile <profile> --patch <overlay> --dump-config` anchor checks composed `permission` row/presets/`defaultPreset` and `sandbox-policy`/`approval` hooks (last `patched by` must be ours). Memoized per profile/overlay/binary; unavailable probes re-probe next dispatch. Any finding refuses `readonly`/`write` but only warns on `yolo`. Driver rejects ACP permission escalations in readonly/write. Child sessions land in shared session store; plugins installed only in `web` need `dsh plugin --profile acp add` for `acp` profile runs.
+Offline `dsh --profile <profile> --patch <overlay> --dump-config` anchor checks composed `permission` row/presets and `defaultPreset` reading `DSH_PERMISSION_MODE`. Memoized per profile/overlay/binary; unavailable probes re-probe next dispatch. Any finding refuses `readonly`/`write` but only warns on `yolo`. Driver rejects ACP permission escalations in readonly/write. Child sessions land in shared session store; plugins installed only in `web` need `dsh plugin --profile acp add` for `acp` profile runs.
 
 ## Triple anti-recursion guard
 

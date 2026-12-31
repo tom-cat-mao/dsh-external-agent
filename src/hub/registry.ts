@@ -35,6 +35,7 @@ import {
 } from "../adapters.ts";
 import { ensureStored, extractSummary, placeholderFor } from "../artifacts.ts";
 import { keepAwakeWhileRunning } from "../keep-awake.ts";
+import { killActiveVerifyProcesses } from "../platform/verify-exec.ts";
 import {
 	FOLLOWUP_AGENT_IDS,
 	SESSION_DRIVERS,
@@ -160,6 +161,10 @@ export function retryPendingNotifications(ownerId?: string): void {
 			continue;
 		}
 		if (ownerId !== undefined && taskOwnerId(task) !== ownerId) continue;
+		if (task.state === "running") {
+			taskRegistry.pendingNotificationIds.delete(taskId);
+			continue;
+		}
 		notifyTaskSettled(task);
 		if (task.notified || task.notify === "off") taskRegistry.pendingNotificationIds.delete(taskId);
 	}
@@ -401,7 +406,7 @@ async function finalizeAndNotify(task: Task): Promise<void> {
 		await appendBoardEntry(task);
 	}
 	// Captured here (not in the sync notify path) so the notification can carry it.
-	task.retainedWorktrees = await retainedWorktreesLine();
+	task.retainedWorktrees = await retainedWorktreesLine(taskOwnerId(task));
 	notifyTaskSettled(task);
 }
 
@@ -464,6 +469,11 @@ export function notifyTaskSettled(task: Task): void {
 }
 
 function notifySettled(task: Task): void {
+	// Never push a stale settle notice for a turn that has already been followed up.
+	if (task.state === "running") {
+		taskRegistry.pendingNotificationIds.delete(task.id);
+		return;
+	}
 	if (task.notified) return;
 	if (task.notify === "off") {
 		task.notified = true;
@@ -810,7 +820,7 @@ async function pathExists(target: string): Promise<boolean> {
  */
 async function excludeRuntimeDir(base: string): Promise<void> {
 	try {
-		const gitDir = (await runGit(["-C", base, "rev-parse", "--git-dir"])).stdout.trim();
+		const gitDir = (await runGit(["-C", base, "rev-parse", "--git-common-dir"])).stdout.trim();
 		const excludePath = join(resolve(base, gitDir), "info", "exclude");
 		const existing = await readFile(excludePath, "utf8").catch(() => "");
 		if (existing.split("\n").some((line) => line.trim() === ".external-agent/")) return;
@@ -824,6 +834,14 @@ export async function createTaskWorktree(worktree: TaskWorktree): Promise<{ ok: 
 	// A path that already exists belongs to a retained worktree (or a foreign
 	// directory): the hub never deletes those, not even as failure cleanup.
 	const existed = await pathExists(worktree.path);
+	const branchExisted = await runGit([
+		"-C",
+		worktree.base,
+		"rev-parse",
+		"--verify",
+		"--quiet",
+		`refs/heads/${worktree.branch}`,
+	]).then(() => true, () => false);
 	try {
 		await runGit(["-C", worktree.base, "worktree", "add", worktree.path, "-b", worktree.branch]);
 		await excludeRuntimeDir(worktree.base);
@@ -831,6 +849,9 @@ export async function createTaskWorktree(worktree: TaskWorktree): Promise<{ ok: 
 	} catch (err) {
 		if (!existed) {
 			await runGit(["-C", worktree.base, "worktree", "remove", "--force", worktree.path]).catch(() => undefined);
+		}
+		if (!branchExisted) {
+			await runGit(["-C", worktree.base, "branch", "-D", worktree.branch]).catch(() => undefined);
 		}
 		return {
 			ok: false,
@@ -855,10 +876,14 @@ function formatAge(ageMs: number): string {
  * once such a worktree does. No imperative wording: the line reports, the owner
  * decides.
  */
-export async function retainedWorktreesLine(): Promise<string | undefined> {
+export async function retainedWorktreesLine(ownerId?: string): Promise<string | undefined> {
 	const bases = new Set<string>();
+	const ownedDirs = new Set<string>();
 	for (const task of tasks.values()) {
-		if (task.worktree) bases.add(task.worktree.base);
+		if (!task.worktree) continue;
+		if (ownerId !== undefined && taskOwnerId(task) !== ownerId) continue;
+		bases.add(task.worktree.base);
+		ownedDirs.add(task.worktree.path.split(/[\\/]/).pop() ?? "");
 	}
 	const entries: Array<{ name: string; ageMs: number }> = [];
 	for (const base of bases) {
@@ -871,6 +896,7 @@ export async function retainedWorktreesLine(): Promise<string | undefined> {
 		}
 		for (const dirent of dirents) {
 			if (!dirent.isDirectory()) continue;
+			if (ownerId !== undefined && !ownedDirs.has(dirent.name)) continue;
 			try {
 				const info = await stat(join(root, dirent.name));
 				// The branch is what identifies the retained worktree in git terms.
@@ -1276,7 +1302,15 @@ function clearIdleReap(task: Task): void {
 	}
 }
 
+function clearStopReclaimTimer(task: Task): void {
+	if (task.stopReclaimTimer) {
+		clearTimeout(task.stopReclaimTimer);
+		task.stopReclaimTimer = undefined;
+	}
+}
+
 function reclaimSession(task: Task): void {
+	clearStopReclaimTimer(task);
 	clearIdleReap(task);
 	if (!task.sessionAlive) return;
 	task.sessionAlive = false;
@@ -1311,6 +1345,9 @@ export function beginFollowUpTurn(task: Task): void {
 	task.lastMeaningfulEventAt = now;
 	task.watchdogNotices = 0;
 	clearIdleReap(task);
+	clearStopReclaimTimer(task);
+	// A settle notice queued for the previous turn is stale now that this turn is running.
+	taskRegistry.pendingNotificationIds.delete(task.id);
 	notifyFleetChanged();
 }
 
@@ -1554,9 +1591,13 @@ export function stopTask(task: Task): boolean {
 			.cancel()
 			.catch(() => undefined)
 			.finally(() => {
-				setTimeout(() => {
-					if (task.sessionAlive) reclaimSession(task);
-				}, CANCEL_ESCALATE_MS).unref?.();
+				clearStopReclaimTimer(task);
+				task.stopReclaimTimer = setTimeout(() => {
+					task.stopReclaimTimer = undefined;
+					// A follow-up turn started during the escalation window keeps the session.
+					if (task.state === "stopped" && task.sessionAlive) reclaimSession(task);
+				}, CANCEL_ESCALATE_MS);
+				task.stopReclaimTimer.unref?.();
 			});
 		task.notified = true;
 		notifyFleetChanged();
@@ -1631,6 +1672,7 @@ export function validateDispatch(
 	conflictCwd: string = cwd,
 	piExtensions: { extensions?: unknown; noExtensions?: boolean } = {},
 	sourceBaseCwd?: string,
+	ownerId?: string,
 ): DispatchCheck {
 	const adapter = ADAPTERS[agent];
 	const explicitExtensions = normalizePiExtensions(piExtensions.extensions) ?? [];
@@ -1724,11 +1766,15 @@ export function validateDispatch(
 	if (mode !== "readonly") {
 		const conflict = [...tasks.values()].find((t) => t.state === "running" && t.mode !== "readonly" && t.cwd === conflictCwd);
 		if (conflict) {
+			const crossOwner = ownerId !== undefined && taskOwnerId(conflict) !== ownerId;
 			return {
 				ok: false,
 				reason:
-					`${conflict.id} is already running a ${conflict.mode} task in ${escapeTerminalControls(conflictCwd)}. ` +
-					`Stop it first (external_agent_stop) or dispatch to a different directory.`,
+					`${conflict.id} is already running a ${conflict.mode} task in ${escapeTerminalControls(conflictCwd)}` +
+					`${crossOwner ? " (another session)" : ""}. ` +
+					(crossOwner
+						? `Dispatch with isolate: true (worktree) or to a different directory.`
+						: `Stop it first (external_agent_stop) or dispatch to a different directory.`),
 			};
 		}
 	}
@@ -1852,6 +1898,11 @@ function recordDispatch(task: Task): void {
 	notifyFleetChanged();
 }
 
+/** Mark an owner's lazy tools already active (e.g. restored from session requestHeader). */
+export function markOwnerLazyActivated(ownerId: string): void {
+	lazyStateFor(ownerId).activated = true;
+}
+
 export function setOwnerLazyParking(ownerId: string, park: boolean): void {
 	const state = lazyStateFor(ownerId);
 	state.park = park;
@@ -1888,6 +1939,7 @@ export function getActiveToolNamesForOwner(ownerId: string): string[] {
 
 /** Stop all running tasks, reclaim/kill all alive drivers, clear timers, bridges and task map. */
 export function shutdownHub(): void {
+	killActiveVerifyProcesses();
 	taskRegistry.notifySettled = undefined;
 	taskRegistry.notifyWatchdog = undefined;
 	taskRegistry.notifyFleet = undefined;
@@ -1905,6 +1957,7 @@ export function shutdownHub(): void {
 	const all = [...tasks.values()];
 	for (const task of all) {
 		clearIdleReap(task);
+		clearStopReclaimTimer(task);
 		stopTask(task);
 		reclaimSession(task);
 		task.waiters?.clear();

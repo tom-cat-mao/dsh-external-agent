@@ -232,7 +232,7 @@ function sessionDirFromCtx(ctx: ToolExecutionShim): string | undefined {
 
 function rememberSessionDir(ctx: ToolExecutionShim): string | undefined {
 	const dir = sessionDirFromCtx(ctx);
-	if (dir) finalizeHooks.sessionDir = dir;
+	if (dir) finalizeHooks.sessionDir ??= dir;
 	return dir;
 }
 
@@ -378,6 +378,7 @@ function createStartTool(): HubToolSpec {
 			worktree?.path ?? cwd,
 			{ extensions: rawExtensions, noExtensions },
 			worktree ? worktree.base : cwd,
+			ownerFromCtx(ctx),
 		);
 		if (!checked.ok) {
 			meter.recordRefused(checked.reason);
@@ -590,7 +591,7 @@ function createStatusTool(): HubToolSpec {
 				}
 			}
 			return {
-				content: [{ type: "text", text: `${detailReport(task, Number(params.tail ?? 8))}${await inventorySuffix()}` }],
+				content: [{ type: "text", text: `${detailReport(task, Number(params.tail ?? 8))}${await inventorySuffix(ownerFromCtx(ctx))}` }],
 				details: {
 					kind: "external-agent-status",
 					task: taskSnapshot(task),
@@ -607,7 +608,7 @@ function createStatusTool(): HubToolSpec {
 			return t.worktree ? [line, `  worktree: ${t.worktree.path} (branch ${t.worktree.branch})`] : [line];
 		});
 		return {
-			content: [{ type: "text", text: `${formatFleetStatusHeader(fleet)}\n${lines.join("\n")}${await inventorySuffix()}` }],
+			content: [{ type: "text", text: `${formatFleetStatusHeader(fleet)}\n${lines.join("\n")}${await inventorySuffix(ownerFromCtx(ctx))}` }],
 			details: {
 				kind: "external-agent-status-list",
 				tasks: mine.map(taskSnapshot),
@@ -815,7 +816,8 @@ function createWaitTool(): HubToolSpec {
 				// event loop alive (print mode exits once only unref'd handles remain).
 				const timer = setInterval(check, 2_000);
 				signal?.addEventListener("abort", onAbort);
-				check();
+				if (signal?.aborted) onAbort();
+				else check();
 			});
 		} catch (err) {
 			// The wait never started — no timer, no promise handed back — so no
@@ -933,6 +935,12 @@ function createCompareTool(): HubToolSpec {
 				? Math.min(Math.max(params.timeout, 5), WAIT_MAX_TIMEOUT_S)
 				: WAIT_DEFAULT_TIMEOUT_S;
 
+		if (signal?.aborted) {
+			return {
+				content: [{ type: "text", text: compareReport([], false, true, timeoutS) }],
+				details: { kind: "external-agent-compare", timedOut: false, aborted: true, results: compareResults([]) },
+			};
+		}
 		const ownerId = ownerFromCtx(ctx);
 		const sessionDir = rememberSessionDir(ctx);
 		const boardFile = boardFileFrom(params.board, sessionDir, ctx.cwd);
@@ -1015,6 +1023,7 @@ function createCompareTool(): HubToolSpec {
 				slotWorktree?.path ?? cwd,
 				{ extensions: rawExtensions, noExtensions },
 				slotWorktree ? slotWorktree.base : cwd,
+				ownerFromCtx(ctx),
 			);
 			if (!checked.ok) {
 				meter.recordRefused(checked.reason);
@@ -1107,7 +1116,8 @@ function createCompareTool(): HubToolSpec {
 				// active work and must keep the event loop alive.
 				const timer = setInterval(check, COMPARE_POLL_INTERVAL_MS);
 				signal?.addEventListener("abort", onAbort);
-				check();
+				if (signal?.aborted) onAbort();
+				else check();
 			});
 			timedOut = outcome.timedOut;
 			aborted = outcome.aborted;

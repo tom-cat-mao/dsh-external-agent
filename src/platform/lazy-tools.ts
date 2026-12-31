@@ -3,7 +3,10 @@ import type { ToolDefinition } from "@deepseek-ai/dsh-tools";
 import { AgentToolRegistry } from "@deepseek-ai/dsh-tools/pipeline";
 import type {} from "@deepseek-ai/dsh-agent";
 import { ALWAYS_ON_TOOL_NAMES, EXTERNAL_AGENT_TOOL_NAMES, LAZY_TOOL_NAMES } from "../ui-types.ts";
-import { setOwnerLazyParking as hubSetOwnerLazyParking } from "../hub/registry.ts";
+import {
+	markOwnerLazyActivated,
+	setOwnerLazyParking as hubSetOwnerLazyParking,
+} from "../hub/registry.ts";
 import { toolListHooks } from "./tool-list-hooks.ts";
 
 const ALL_SEVEN: readonly string[] = EXTERNAL_AGENT_TOOL_NAMES;
@@ -183,6 +186,9 @@ export function createLazyToolController(options: LazyToolControllerOptions): La
 
 		if (headerLazyNames.length > 0) {
 			applyForOwner(ownerId, base);
+			// Keep hub lazy state in sync so volatile reconcile / parking updates do
+			// not strip header-restored lazy tools and do not re-announce activation.
+			markOwnerLazyActivated(ownerId);
 		}
 		setOnAgentRegistry(agent, activeNames.get(ownerId) ?? base);
 	};
