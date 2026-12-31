@@ -1,13 +1,15 @@
 /**
- * dsh's launch plumbing: the permission overlay every extension-spawned run
- * carries, and the offline composition anchor that proves it took effect.
+ * dsh's launch plumbing: the permission + anti-recursion overlay every child dsh
+ * run carries, and the offline composition anchor that proves permission took effect.
  *
  * dsh composes base bundle → profile patch → home patch → `--patch` overlays.
- * Our overlay is last, so it owns the `permission` row of the composed config:
- * the row's whole config is replaced with the three extension tiers and a
- * `defaultPreset` expression driven by DSH_PERMISSION_MODE. The permission
- * service pins that preset into every fresh session; dsh's sandbox-policy and
- * approval rows read the same variable at boot.
+ * Our overlay is the LAST `--patch`, so it owns the `permission` row of the
+ * composed config and is the final word on disabling our own `external-agent` row:
+ * the permission row's whole config is replaced with the three dsh-external-agent
+ * tiers and a `defaultPreset` expression driven by DSH_PERMISSION_MODE, and the
+ * non-insert `{ id: external-agent, disabled: true }` entry disables our plugin
+ * row without a `name` guard. The permission service pins that preset into every
+ * fresh session; dsh's sandbox-policy and approval rows read the same variable.
  *
  * This is the 0.2.1+ topology. dsh no longer reads a path-configured settings
  * document, so the old `settings` re-point is not merely stale: it leaves a
@@ -36,7 +38,10 @@ import { join } from "node:path";
 export const DSH_HOME_DIR_NAME = ".dsh";
 
 /** Our overlay inside that home; handed to dsh as `--patch <file>`. */
-export const DSH_OVERLAY_NAME = "cordis.patch.pi-external-agent.yml";
+export const DSH_OVERLAY_NAME = "cordis.patch.dsh-external-agent.yml";
+
+/** Row id our package's bundle patch inserts; disabled in every child dsh. */
+export const DSH_EXTERNAL_AGENT_ROW_ID = "external-agent";
 
 /** How long the offline `--dump-config` anchor probe may take before it is skipped. */
 const DSH_DUMP_TIMEOUT_MS = 10_000;
@@ -61,29 +66,37 @@ const REQUIRED_PRESETS = ["read-only", "workspace-write", "danger-full-access"] 
 /** The two rows whose configs read DSH_PERMISSION_MODE; replacing either breaks tier pinning. */
 const ENV_HOOKED_ROW_IDS = ["sandbox-policy", "approval"] as const;
 
-/** dsh's shared home for the current user, home-directory-derived and injectable. */
+/**
+ * dsh's shared home for the current user (`<os home>/.dsh`). Child spawns and the
+ * probe both strip an ambient `DSH_HOME` via a tombstone / probe env so dsh
+ * resolves this exact home; tests can pass an explicit `homeDir` to
+ * `dshOverlayPath` / `ensureDshLaunch` / `prepareDshLaunch` without touching it.
+ */
 export function dshSharedHome(): string {
 	return join(homedir(), DSH_HOME_DIR_NAME);
 }
 
-/** Our overlay inside a home; `<home>/.dsh/cordis.patch.pi-external-agent.yml` by default. */
+/** Pure path helper: our overlay inside `home`; `<home>/.dsh/cordis.patch.dsh-external-agent.yml` by default. */
 export function dshOverlayPath(home: string = dshSharedHome()): string {
 	return join(home, DSH_OVERLAY_NAME);
 }
 
 /** The overlay's comment header; hand edits are overwritten on the next spawn. */
 export const DSH_OVERLAY_HEADER = [
-	"# Written by pi-external-agent on every dsh spawn; hand edits are overwritten.",
-	"# Pins the 0.2.1+ permission row: its whole config is replaced by the three",
-	"# extension tiers, and defaultPreset follows DSH_PERMISSION_MODE so a user's",
-	"# profile default cannot silently outrank the tier this dispatch asked for.",
+	"# Written by dsh-external-agent on every child dsh spawn; hand edits are overwritten.",
+	"# Pins the permission row: its whole config is replaced by the three tiers,",
+	"# and defaultPreset follows DSH_PERMISSION_MODE so a profile default cannot",
+	"# outrank the tier asked for. Also disables our external-agent row (non-insert",
+	"# id patch, no name guard) as the last --patch so child dsh never loads it.",
 ].join("\n");
 
 /**
- * The overlay body: one patch entry replacing the permission row's whole
- * config. A patch replaces config rather than merging it, so the preset table
- * is restated here; defaultPreset remains an expression so one overlay serves
- * every mode and concurrent dispatches keep their own environment.
+ * The overlay body: first replaces the permission row's whole config (restated
+ * because patches replace config rather than merge it; defaultPreset stays a
+ * `!!js` expression so concurrent runs keep their own DSH_PERMISSION_MODE), then
+ * disables `external-agent` by id. `id` then `disabled: true`, never `name` or
+ * `insert`: a non-insert entry sets `target.disabled = true` across root and
+ * group rows and warns/skips harmlessly when the row is absent.
  */
 export function dshOverlayContent(): string {
 	const presets = REQUIRED_PRESETS.map((preset) => {
@@ -97,14 +110,16 @@ export function dshOverlayContent(): string {
 		"  config:\n" +
 		"    presets:\n" +
 		`${presets}\n` +
-		`    defaultPreset: !!js process.env.${DSH_PERMISSION_ENV} ?? 'workspace-write'\n`
+		`    defaultPreset: !!js process.env.${DSH_PERMISSION_ENV} ?? 'workspace-write'\n` +
+		`- id: ${DSH_EXTERNAL_AGENT_ROW_ID}\n` +
+		"  disabled: true\n"
 	);
 }
 
 export interface DshLaunchOptions {
 	/** dsh's shared home; defaults to `<home>/.dsh`. */
 	homeDir?: string;
-	/** Our overlay; defaults to `<homeDir>/cordis.patch.pi-external-agent.yml`. */
+	/** Our overlay; defaults to `<homeDir>/cordis.patch.dsh-external-agent.yml`. */
 	overlay?: string;
 }
 

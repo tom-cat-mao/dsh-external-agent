@@ -27,6 +27,12 @@ export interface SessionStartInput {
 	effort?: Effort;
 	extensions?: string[];
 	noExtensions?: boolean;
+	/**
+	 * Optional per-dispatch env merged over process.env for the child spawn
+	 * (never a replacement; `undefined` deletes a key). A dialect `prepare`
+	 * overlay, when present, wins on conflicting keys.
+	 */
+	env?: Record<string, string | undefined>;
 }
 
 export interface SessionDriver {

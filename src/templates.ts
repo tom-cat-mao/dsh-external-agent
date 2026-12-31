@@ -9,11 +9,11 @@
  *
  * Lookup order, first hit wins — a project file overrides a user file, which
  * overrides a builtin:
- *   <projectDir>/.pi/external-agent/templates/<name>.md   -> source "project"
- *   <homeDir>/.pi/agent/external-agent/templates/<name>.md -> source "user"
- *   <builtinDir>/<name>.md                                 -> source "builtin"
+ *   <projectDir>/.dsh/external-agent/templates/<name>.md -> source "project"
+ *   <homeDir>/.dsh/external-agent/templates/<name>.md    -> source "user"
+ *   <builtinDir>/<name>.md                               -> source "builtin"
  *
- * Node builtins only, no pi imports: this module is a leaf the hub pulls in.
+ * Node builtins only, no host runtime imports: this module is a leaf the hub pulls in.
  */
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -45,8 +45,8 @@ export const TASK_PLACEHOLDER = "{{TASK}}";
 /** Names come from a tool parameter, so they are kept to a safe file basename. */
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
-const PROJECT_REL = path.join(".pi", "external-agent", "templates");
-const USER_REL = path.join(".pi", "agent", "external-agent", "templates");
+const PROJECT_REL = path.join(".dsh", "external-agent", "templates");
+const USER_REL = path.join(".dsh", "external-agent", "templates");
 const BUILTIN_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "templates");
 
 /** The three candidate paths for a template, in precedence order. */

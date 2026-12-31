@@ -71,14 +71,14 @@ export class CodexAppServerDriver extends BaseSessionDriver implements SessionDr
 		this.effort = input.effort;
 		const sandbox = codexSandboxMode(input.mode);
 
-		this.spawnProcess(ADAPTERS[this.agentId].bin, this.buildArgv(), input.cwd);
+		this.spawnProcess(ADAPTERS[this.agentId].bin, this.buildArgv(), input.cwd, input.env);
 		this.onNotification((method, params) => this.handleNotification(method, params));
 		this.onRequest((msg) => this.handleServerRequest(msg));
 
 		await this.request(
 			CODEX_METHODS.initialize,
 			{
-				clientInfo: { name: "pi-external-agent", version: "1.0" },
+				clientInfo: { name: "dsh-external-agent", version: "1.0" },
 				capabilities: { experimentalApi: true },
 			},
 			HANDSHAKE_TIMEOUT_MS,

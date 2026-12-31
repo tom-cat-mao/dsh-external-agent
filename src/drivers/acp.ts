@@ -68,12 +68,13 @@ export interface AcpSessionConfig {
 export interface AcpDialect {
 	id: AgentId;
 	/**
-	 * The whole ACP entry argv. Every dialect but dsh speaks ACP behind a bare
-	 * `--acp` (the default); dsh spells it as `--profile acp`, kimi as the `acp`
-	 * subcommand, and a dialect replaces the entry instead of appending to a
-	 * hardcoded flag.
+	 * The whole ACP entry argv (or a factory computed at buildArgv time so
+	 * per-spawn paths such as `dshOverlayPath()` stay in step with `prepare`).
+	 * Every dialect but dsh speaks ACP behind a bare `--acp` (the default); dsh
+	 * spells it as `--profile acp`, kimi as the `acp` subcommand, and a dialect
+	 * replaces the entry instead of appending to a hardcoded flag.
 	 */
-	acpArgv?: string[];
+	acpArgv?: string[] | ((input: SessionStartInput) => string[]);
 	/** Extra argv appended after the ACP entry. */
 	baseArgv: (input: SessionStartInput) => string[];
 	/**
@@ -276,7 +277,9 @@ export class AcpDriver extends BaseSessionDriver implements SessionDriver {
 	}
 
 	buildArgv(input: SessionStartInput): string[] {
-		return [...(this.dialect.acpArgv ?? DEFAULT_ACP_ARGV), ...this.dialect.baseArgv(input)];
+		const entry =
+			typeof this.dialect.acpArgv === "function" ? this.dialect.acpArgv(input) : (this.dialect.acpArgv ?? DEFAULT_ACP_ARGV);
+		return [...entry, ...this.dialect.baseArgv(input)];
 	}
 
 	async start(input: SessionStartInput): Promise<void> {
@@ -293,7 +296,11 @@ export class AcpDriver extends BaseSessionDriver implements SessionDriver {
 		// tier) throws here, and the session start fails with that reason instead of
 		// running a process that cannot work.
 		const prepared = this.dialect.prepare?.(input);
-		this.spawnProcess(ADAPTERS[this.dialect.id].bin, this.buildArgv(input), input.cwd, prepared?.env);
+		const extraEnv =
+			input.env !== undefined || prepared?.env !== undefined
+				? { ...(input.env ?? {}), ...(prepared?.env ?? {}) }
+				: undefined;
+		this.spawnProcess(ADAPTERS[this.dialect.id].bin, this.buildArgv(input), input.cwd, extraEnv);
 		this.onNotification((method, params) => this.handleNotification(method, params));
 		this.onRequest((msg) => this.handleRequest(msg));
 		// A dialect-level warning about this start (dsh: the composition anchor
@@ -311,7 +318,7 @@ export class AcpDriver extends BaseSessionDriver implements SessionDriver {
 					terminal: false,
 					...(this.dialect.sessionNotices ? { session: { notices: {} } } : {}),
 				},
-				clientInfo: { name: "pi-external-agent", version: "1.0" },
+				clientInfo: { name: "dsh-external-agent", version: "1.0" },
 			},
 			HANDSHAKE_TIMEOUT_MS,
 		);

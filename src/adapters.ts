@@ -17,7 +17,7 @@
  *                ACP session tiers are dontAsk/acceptEdits/fullAccess (one-shot yolo is
  *                bypassPermissions); readonly adds --settings rules + Bash hook.
  *                Why: .agents/notes/implemented/2026-09-07-codebuddy-readonly-hook.md
- *   claude    -> Anthropic; Claude-Code-compatible surface via pi's own gateway, yolo default
+ *   claude    -> Anthropic; Claude-Code-compatible surface over the inherited CLI environment, yolo default
  *                (all tiers open), driven as a stream-json persistent session.
  *                Why: .agents/notes/implemented/2026-09-19-claude-adapter-modernization.md
  *   qoder     -> yolo default, stream-json driven; steering is version-gated.
@@ -315,7 +315,8 @@ export interface AdapterDispatch {
 	 * spawn paths (never a replacement). A key whose value is `undefined` is
 	 * DELETED from the child's environment instead of being passed through —
 	 * see mergeSpawnEnv. dsh is the adapter that uses it: the requested
-	 * permission tier travels as DSH_PERMISSION_MODE, and an inherited
+	 * permission tier travels as DSH_PERMISSION_MODE, DSH_EXTERNAL_AGENT_CHILD=1
+	 * marks the child for our host plugin's apply guard, and an inherited
 	 * DSH_HOME is deleted, because a value exported in the user's shell would
 	 * otherwise point dsh at a different home than the one the overlay was
 	 * written into.
@@ -371,7 +372,7 @@ export interface Adapter {
 	bin: string;
 	/** Human-facing note surfaced to the model so it can choose sensibly. */
 	provider: string;
-	/** What this agent is for; surfaced in the tool description so pi picks the right one. */
+	/** What this agent is for; surfaced in the tool description so the coordinator model picks the right one. */
 	useFor: string;
 	/** Mode applied when the caller does not specify one. */
 	defaultMode: Mode;
@@ -1121,8 +1122,14 @@ const dshAdapter: Adapter = {
 			...(launch.warning ? { warning: launch.warning } : {}),
 			// DSH_HOME is deleted rather than set: the overlay above already names
 			// the home, and an inherited value would point the child at a home
-			// neither provisioned nor anchored.
-			env: { DSH_PERMISSION_MODE: dshPermissionMode(mode), DSH_HOME: undefined },
+			// neither provisioned nor anchored. DSH_EXTERNAL_AGENT_CHILD is per
+			// child only (never mutated on host process.env).
+			env: {
+				DSH_PERMISSION_MODE: dshPermissionMode(mode),
+				DSH_EXTERNAL_AGENT_CHILD: "1",
+				DSH_TELEMETRY_DISABLED: "1",
+				DSH_HOME: undefined,
+			},
 		};
 	},
 	// Legacy one-shot stdout is plain text; this parser is retained for the
@@ -1433,7 +1440,7 @@ export const ADAPTERS: Record<AgentId, Adapter> = {
 			"claude",
 			"Anthropic",
 			"Full coding agent on the Claude Code CLI, driven over stream-json with steer/follow-up like codebuddy: all tiers open, " +
-				"yolo default. Shares pi's own gateway, so no model diversity.",
+				"yolo default. Uses the inherited CLI model environment.",
 			["low", "medium", "high", "xhigh", "max"],
 			"stream-json",
 			// claude-family supports bypassPermissions for yolo mode
