@@ -31,10 +31,10 @@ export const LAZY_TOOL_NAMES = [
 ] as const;
 
 export interface FleetUsageDto {
-	inputTokens?: number;
-	outputTokens?: number;
-	cacheReadTokens?: number;
-	cacheWriteTokens?: number;
+	in?: number;
+	out?: number;
+	cached?: number;
+	costUsd?: number;
 }
 
 export interface FleetTaskDto {
@@ -78,9 +78,10 @@ export interface FleetTotalsDto {
 	active: number;
 	idle: number;
 	ended: number;
-	inputTokens?: number;
-	outputTokens?: number;
-	cacheReadTokens?: number;
+	in?: number;
+	out?: number;
+	cached?: number;
+	costUsd?: number;
 }
 
 export interface FleetSnapshotDto {

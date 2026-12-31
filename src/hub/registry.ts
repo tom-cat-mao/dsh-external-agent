@@ -3,15 +3,18 @@
  * All exports below are part of the cross-module contract C3 (host plugin, HTTP, commands) uses.
  */
 
-import type { MeterSnapshot } from "../meter.ts";
+import type { Meter, MeterSnapshot } from "../meter.ts";
 import type { Task } from "./shared.ts";
 import type { HubHostBridge } from "./host-types.ts";
 
-export const meter = {
+export const meter: Meter = {
+	record() {},
+	recordDispatch() {},
+	recordRefused() {},
 	snapshot(): MeterSnapshot {
-		return { dispatches: 0, refusals: 0, byAgent: {} } as unknown as MeterSnapshot;
+		return { tasks: {}, totals: { sources: [], samples: 0 }, dispatchTotal: 0, refusedTotal: {} };
 	},
-	totalsFor(_taskId: string): unknown {
+	totalsFor() {
 		return undefined;
 	},
 };
@@ -73,3 +76,17 @@ export function getActiveToolNamesForOwner(ownerId: string): string[] {
 }
 
 export const stallTestApi = {};
+
+export function notifyFleetChanged(): void {}
+
+export async function retainedWorktreesLine(): Promise<string | undefined> {
+	return undefined;
+}
+
+export function stallKind(_task: Task, _now: number): "quiet" | "struggling" | null {
+	return null;
+}
+
+export function presentAnswer(_task: Task, _inlineLimit: number): { text: string; truncated: boolean } {
+	return { text: "", truncated: false };
+}
