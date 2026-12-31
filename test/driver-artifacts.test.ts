@@ -16,7 +16,7 @@ import * as __path from "node:path";
 import { after as __after, afterEach as __afterEach, beforeEach as __beforeEach } from "node:test";
 import { mkdirSync as __mkdirSync, mkdtempSync as __mkdtempSync, readdirSync as __readdirSync, rmSync as __rmSync, writeFileSync as __writeFileSync } from "node:fs";
 
-const __TMP_BASE = '/Users/tomcat/dsh-work/dsh-external-agent/.dev/test-tmp';
+const __TMP_BASE = path.join(process.cwd(), ".dev", "test-tmp");
 __mkdirSync(__TMP_BASE, { recursive: true });
 const TMP_ROOT = __mkdtempSync(__path.join(__TMP_BASE, "c2-"));
 __writeFileSync(__path.join(TMP_ROOT, "package.json"), "{\"type\":\"commonjs\"}\n");

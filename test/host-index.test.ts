@@ -1,3 +1,4 @@
+import * as path from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -9,7 +10,7 @@ import { finalizeHooks, taskRegistry } from "../src/hub/registry.ts";
 import { toolListHooks } from "../src/platform/tool-list-hooks.ts";
 import type { Task } from "../src/hub/shared.ts";
 
-const TMP_BASE = "/Users/tomcat/dsh-work/dsh-external-agent/.dev/test-tmp";
+const TMP_BASE = path.join(process.cwd(), ".dev", "test-tmp");
 
 function makeRichMockCtx(opts?: { invokeConnection?: boolean; liveAgents?: unknown[] }) {
 	const sections: Array<Record<string, unknown>> = [];

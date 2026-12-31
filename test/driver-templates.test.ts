@@ -13,7 +13,7 @@ import path from "node:path";
 import { applyTemplate, loadTemplate, TASK_PLACEHOLDER } from "../src/templates.ts";
 
 import { after, afterEach, beforeEach } from "node:test";
-const TMP_BASE = "/Users/tomcat/dsh-work/dsh-external-agent/.dev/test-tmp";
+const TMP_BASE = path.join(process.cwd(), ".dev", "test-tmp");
 mkdirSync(TMP_BASE, { recursive: true });
 const TMP_ROOT = mkdtempSync(path.join(TMP_BASE, "c2-"));
 writeFileSync(path.join(TMP_ROOT, "package.json"), "{\"type\":\"commonjs\"}\n");

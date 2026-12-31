@@ -19,7 +19,7 @@ import {
 import { boardDigest, boardFileFrom, compareReport, compareResults, rearmCompareNotifications } from "../src/hub/reporting.ts";
 import type { Task } from "../src/hub/shared.ts";
 
-const TMP_ROOT = path.join("/Users/tomcat/dsh-work", "dsh-external-agent", ".dev", "test-tmp");
+const TMP_ROOT = path.join(process.cwd(), ".dev", "test-tmp");
 const tempDirs: string[] = [];
 const restores: Array<() => void> = [];
 const madeWorktreePaths: string[] = [];

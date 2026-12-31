@@ -870,7 +870,7 @@ export async function checkPackedTarball(stagedDir, { scratch, rootDir = default
 	return { tarball: path.basename(tgzPath), packedFileCount: packedFiles.length, sizeBytes: fs.statSync(tgzPath).size };
 }
 
-const UNIFIED_C5_SMOKE_PARENT = "/Users/tomcat/dsh-work/dsh-external-agent/.dev/test-tmp";
+let unifiedSmokeTmpParent = path.join(process.cwd(), ".dev", "test-tmp");
 
 /**
  * Hard invariant for every spawned `dsh` process: explicit DSH_HOME and cwd inside
@@ -880,12 +880,12 @@ function assertSafeDshSpawn(command, args, options) {
 	if (path.basename(String(command)) !== "dsh") return;
 	const env = options?.env;
 	assert.ok(env && typeof env.DSH_HOME === "string" && env.DSH_HOME.trim() !== "", `refusing dsh spawn without explicit DSH_HOME: ${args.join(" ")}`);
-	const homeRel = path.relative(UNIFIED_C5_SMOKE_PARENT, path.resolve(env.DSH_HOME));
-	assert.ok(homeRel.startsWith("c5-") && !homeRel.startsWith("..") && !path.isAbsolute(homeRel), `refusing dsh DSH_HOME outside ${UNIFIED_C5_SMOKE_PARENT}/c5-*: ${env.DSH_HOME}`);
+	const homeRel = path.relative(unifiedSmokeTmpParent, path.resolve(env.DSH_HOME));
+	assert.ok(!homeRel.startsWith("..") && homeRel !== "" && !path.isAbsolute(homeRel), `refusing dsh DSH_HOME outside ${unifiedSmokeTmpParent}: ${env.DSH_HOME}`);
 	const cwd = options?.cwd;
 	assert.ok(typeof cwd === "string" && cwd.trim() !== "", "refusing dsh spawn without explicit cwd");
-	const cwdRel = path.relative(UNIFIED_C5_SMOKE_PARENT, path.resolve(cwd));
-	assert.ok(cwdRel.startsWith("c5-") && !cwdRel.startsWith("..") && !path.isAbsolute(cwdRel), `refusing dsh cwd outside ${UNIFIED_C5_SMOKE_PARENT}/c5-*: ${cwd}`);
+	const cwdRel = path.relative(unifiedSmokeTmpParent, path.resolve(cwd));
+	assert.ok(!cwdRel.startsWith("..") && cwdRel !== "" && !path.isAbsolute(cwdRel), `refusing dsh cwd outside ${unifiedSmokeTmpParent}: ${cwd}`);
 	assert.ok(!args.some((a) => a === "headless" || String(a).includes("session/prompt")), `refusing LLM-capable dsh invocation in smoke: ${args.join(" ")}`);
 	const isAllowed =
 		args.includes("--version") ||
@@ -1136,7 +1136,7 @@ export async function checkRealDsh(stagingDir, { scratch, log = console.log } = 
 	};
 }
 
-export const UNIFIED_TMP_PARENT = UNIFIED_C5_SMOKE_PARENT;
+export const UNIFIED_TMP_PARENT = unifiedSmokeTmpParent;
 
 const SMOKE_HELP = `Usage: node scripts/smoke-release.mjs [options]
   --dir <path>      staged package directory (default: dist-dsh-plugin)
@@ -1156,6 +1156,7 @@ All scratch/DSH_HOME directories are created under ${UNIFIED_TMP_PARENT}/c5-smok
  * removed in `finally` unless `keep: true` (`--keep`) is passed.
  */
 export async function runSmoke(options = {}) {
+	unifiedSmokeTmpParent = path.join(path.resolve(options?.rootDir ?? process.cwd()), ".dev", "test-tmp");
 	const rootDir = path.resolve(options.rootDir ?? defaultRepoRoot);
 	const dir = options.dir ?? "dist-dsh-plugin";
 	const stagedDir = path.resolve(rootDir, dir);

@@ -1,3 +1,4 @@
+import * as path from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createUserMessage, type UserMessage } from "@deepseek-ai/dsh-llm";
@@ -13,7 +14,7 @@ import {
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-const TMP_ROOT = "/Users/tomcat/dsh-work/dsh-external-agent/.dev/test-tmp";
+const TMP_ROOT = path.join(process.cwd(), ".dev", "test-tmp");
 
 function makeFakeAgent(id: string) {
 	const calls = { steer: [] as UserMessage[], followup: [] as UserMessage[], inject: [] as UserMessage[] };

@@ -12,7 +12,7 @@ import type { AgentEvent } from "../src/adapters.ts";
 import type { SessionDriver, SessionStartInput, SteerResult, TurnOutcome } from "../src/drivers/index.ts";
 import { SESSION_DRIVERS } from "../src/drivers/index.ts";
 
-const DEV_TMP_ROOT = "/Users/tomcat/dsh-work/dsh-external-agent/.dev/test-tmp";
+const DEV_TMP_ROOT = path.join(process.cwd(), ".dev", "test-tmp");
 const tempDirs: string[] = [];
 
 function makeTempDir(label: string): string {

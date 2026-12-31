@@ -6,7 +6,7 @@ import { ADAPTERS } from "../src/adapters.ts";
 import { shutdownHub, stallKind, stallNoticeDue, stallPhrase, stallTestApi, stopTask, tasks, validateDispatch } from "../src/hub/registry.ts";
 import { STRUGGLE_MS, type Task } from "../src/hub/shared.ts";
 
-const TMP_ROOT = path.join("/Users/tomcat/dsh-work", "dsh-external-agent", ".dev", "test-tmp");
+const TMP_ROOT = path.join(process.cwd(), ".dev", "test-tmp");
 const tempDirs: string[] = [];
 afterEach(() => {
 	shutdownHub();

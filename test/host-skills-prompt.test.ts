@@ -1,3 +1,4 @@
+import * as path from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -19,7 +20,7 @@ import {
 import type { HubToolSpec } from "../src/hub/host-types.ts";
 import { ALWAYS_ON_TOOL_NAMES, EXTERNAL_AGENT_TOOL_NAMES, LAZY_TOOL_NAMES } from "../src/ui-types.ts";
 
-const TMP_BASE = "/Users/tomcat/dsh-work/dsh-external-agent/.dev/test-tmp";
+const TMP_BASE = path.join(process.cwd(), ".dev", "test-tmp");
 
 function withTempDir<T>(fn: (dir: string) => T): T {
 	mkdirSync(TMP_BASE, { recursive: true });

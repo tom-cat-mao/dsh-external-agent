@@ -8,7 +8,7 @@ import type { Task } from "../src/hub/shared.ts";
 import { shutdownHub, tasks } from "../src/hub/registry.ts";
 import { runHubTool } from "../src/platform/tool-runner.ts";
 import { boardFileFrom, boardDigest, compareReport, rearmCompareNotifications } from "../src/hub/reporting.ts";
-const TMP_ROOT = path.join("/Users/tomcat/dsh-work", "dsh-external-agent", ".dev", "test-tmp");
+const TMP_ROOT = path.join(process.cwd(), ".dev", "test-tmp");
 const tempDirs: string[] = [];
 
 function tempDir(label: string): string {

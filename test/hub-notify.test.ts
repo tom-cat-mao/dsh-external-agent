@@ -10,7 +10,7 @@ import type { HubHostBridge } from "../src/hub/host-types.ts";
 import { registerOwnerBridge, retryPendingNotifications, scanWatchdogs, shutdownHub, startTask, taskRegistry } from "../src/hub/registry.ts";
 import { stallClock, type NotifyMode, type Task } from "../src/hub/shared.ts";
 
-const TMP_BASE = "/Users/tomcat/dsh-work/dsh-external-agent/.dev/test-tmp";
+const TMP_BASE = path.join(process.cwd(), ".dev", "test-tmp");
 const tempDirs: string[] = [];
 const restores: Array<() => void> = [];
 const originalClockNow = stallClock.now;

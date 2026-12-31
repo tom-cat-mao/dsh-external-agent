@@ -1,3 +1,4 @@
+import * as path from "node:path";
 /**
  * Offline tests for skills/external-agent/SKILL.md and the five builtin templates.
  * dsh host registers the skill directly via ctx.skills.register (no pi
@@ -14,7 +15,7 @@ import { EXTERNAL_AGENT_TOOL_NAMES } from "../src/ui-types.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SKILL_PATH = join(ROOT, "skills", "external-agent", "SKILL.md");
-const UNIFIED_TMP_PARENT = "/Users/tomcat/dsh-work/dsh-external-agent/.dev/test-tmp";
+const UNIFIED_TMP_PARENT = path.join(process.cwd(), ".dev", "test-tmp");
 const MAX_DESCRIPTION_CHARS = 480;
 
 const AGENTS = ["pi", "codex", "claude", "kimi", "codebuddy", "qoder", "dsh"];

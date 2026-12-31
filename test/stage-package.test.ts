@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const UNIFIED_TMP_PARENT = "/Users/tomcat/dsh-work/dsh-external-agent/.dev/test-tmp";
+const UNIFIED_TMP_PARENT = path.join(process.cwd(), ".dev", "test-tmp");
 
 type StageResult = {
 	outDir: string;

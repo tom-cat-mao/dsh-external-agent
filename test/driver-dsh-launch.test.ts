@@ -33,7 +33,7 @@ import {
 } from "../src/dsh-launch.ts";
 import { SESSION_DRIVERS } from "../src/drivers/index.ts";
 
-const TMP_BASE = "/Users/tomcat/dsh-work/dsh-external-agent/.dev/test-tmp";
+const TMP_BASE = path.join(process.cwd(), ".dev", "test-tmp");
 mkdirSync(TMP_BASE, { recursive: true });
 const TMP_ROOT = mkdtempSync(path.join(TMP_BASE, "c2-"));
 writeFileSync(path.join(TMP_ROOT, "package.json"), "{\"type\":\"commonjs\"}\n");

@@ -8,7 +8,7 @@ import type { SessionDriver, SessionStartInput, SteerResult, TurnOutcome } from 
 import { runHubTool } from "../src/platform/tool-runner.ts";
 import { closeIdleSession, getOwnedTask, meter, pushEvent, shutdownHub, startTask, tasks } from "../src/hub/registry.ts";
 
-const TMP_BASE = "/Users/tomcat/dsh-work/dsh-external-agent/.dev/test-tmp";
+const TMP_BASE = path.join(process.cwd(), ".dev", "test-tmp");
 const tempDirs: string[] = [];
 const drivers: FakeDriver[] = [];
 const restores: Array<() => void> = [];

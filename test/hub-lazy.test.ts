@@ -11,7 +11,7 @@ import { LAZY_ACTIVATION_NOTICE } from "../src/hub/reporting.ts";
 import { LAZY_TOOL_NAMES } from "../src/hub/shared.ts";
 import { ALWAYS_ON_TOOL_NAMES, EXTERNAL_AGENT_TOOL_NAMES } from "../src/ui-types.ts";
 
-const TMP_ROOT = path.join("/Users/tomcat/dsh-work", "dsh-external-agent", ".dev", "test-tmp");
+const TMP_ROOT = path.join(process.cwd(), ".dev", "test-tmp");
 const lists = new Map<string, string[]>();
 const writeCounts = new Map<string, number>();
 const tempDirs: string[] = [];
