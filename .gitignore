@@ -9,3 +9,6 @@ dist-dsh-plugin/
 *.tgz
 bun.lock
 .ea-research/
+.dev/
+.test-tmp*
+.npm-cache/
