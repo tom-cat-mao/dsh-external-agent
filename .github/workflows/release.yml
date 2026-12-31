@@ -1,0 +1,164 @@
+name: Release
+
+# Pushes of v* tags (tag == v${package.json.version}) or manual workflow_dispatch
+# with an existing tag produce a GitHub Release carrying prebuilt .tgz + .sha256.
+# Never publishes to any package registry and never force-pushes git refs.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish or backfill, e.g. v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: dsh-external-agent-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+        shell: bash
+
+      - name: Resolve and validate target tag
+        id: target
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag || github.ref_name }}
+          IS_PUSH: ${{ github.event_name == 'push' }}
+        run: |
+          set -euo pipefail
+          TAG="$INPUT_TAG"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$TAG' is not a valid v<version> tag"
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ "$VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag $TAG version $VERSION does not match package.json version $PKG_VERSION"
+            exit 1
+          fi
+          if ! git rev-parse --verify --quiet "refs/tags/$TAG^{commit}" >/dev/null; then
+            echo "::error::Tag $TAG does not exist in this repository"
+            exit 1
+          fi
+          {
+            echo "tag=$TAG"
+            echo "version=$VERSION"
+            echo "is_push=$IS_PUSH"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Typecheck
+        run: npm run typecheck
+        shell: bash
+
+      - name: Test
+        run: npm test
+        shell: bash
+
+      - name: Stage prebuilt plugin package
+        run: npm run stage
+        shell: bash
+
+      - name: Smoke staged package (offline)
+        run: npm run smoke -- --no-real-dsh
+        shell: bash
+
+      - name: Pack tarball asset and sha256 checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf dist-release
+          mkdir -p dist-release
+          npm pack ./dist-dsh-plugin --pack-destination dist-release
+          TARBALL="$(find dist-release -maxdepth 1 -type f -name '*.tgz' -print -quit)"
+          if [ -z "$TARBALL" ] || [ ! -s "$TARBALL" ]; then
+            echo "::error::npm pack produced no tarball in dist-release"
+            exit 1
+          fi
+          BASE="$(basename "$TARBALL")"
+          (cd dist-release && sha256sum "$BASE" > "$BASE.sha256")
+          ls -la dist-release
+
+      - name: Create or update GitHub Release with tarball assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.target.outputs.tag }}
+          VERSION: ${{ steps.target.outputs.version }}
+          IS_PUSH: ${{ steps.target.outputs.is_push }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            if [ "$IS_PUSH" = "true" ]; then
+              gh release create "$TAG" --generate-notes --verify-tag --latest
+            else
+              gh release create "$TAG" --generate-notes --verify-tag
+            fi
+          fi
+
+          BODY_FILE="$(mktemp)"
+          trap 'rm -f "$BODY_FILE"' EXIT
+          gh release view "$TAG" --json body --jq .body > "$BODY_FILE"
+          if ! grep -q '<!-- dsh-plugin-install -->' "$BODY_FILE"; then
+            {
+              echo ""
+              echo "<!-- dsh-plugin-install -->"
+              echo "## Install prebuilt dsh plugin"
+              echo ""
+              echo "Download \`dsh-external-agent-$VERSION.tgz\` below (verify with the \`.sha256\` asset), then run on dsh >=0.4.0-rc.2 <0.5.0:"
+              echo ""
+              echo '```bash'
+              echo "dsh plugin --profile web add /path/to/dsh-external-agent-$VERSION.tgz"
+              echo "# Or unpack the tarball and install the unpacked directory (preflights engines.dsh on disk):"
+              echo "tar -xzf dsh-external-agent-$VERSION.tgz"
+              echo "dsh plugin --profile web add \"\$PWD/package\""
+              echo '```'
+              echo ""
+              echo "The tarball contains prebuilt JS only (no \`src/\`, no install scripts, zero runtime dependencies; host \`@deepseek-ai/*\` peers come from dsh)."
+            } >> "$BODY_FILE"
+            gh release edit "$TAG" --notes-file "$BODY_FILE"
+          fi
+
+          TARBALL="dist-release/dsh-external-agent-${VERSION}.tgz"
+          if [ ! -f "$TARBALL" ] || [ ! -f "${TARBALL}.sha256" ]; then
+            echo "::error::Missing packed tarball or checksum for $VERSION"
+            exit 1
+          fi
+          gh release upload "$TAG" "$TARBALL" "${TARBALL}.sha256" --clobber
+
+      - name: Write release summary
+        shell: bash
+        env:
+          TAG: ${{ steps.target.outputs.tag }}
+          VERSION: ${{ steps.target.outputs.version }}
+        run: |
+          set -euo pipefail
+          {
+            echo "### dsh-external-agent $TAG"
+            echo ""
+            echo '```bash'
+            echo "dsh plugin --profile web add /path/to/dsh-external-agent-$VERSION.tgz"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
