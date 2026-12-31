@@ -16,6 +16,10 @@ export interface ToolTextResult<T = Record<string, unknown>> {
 /** pi-style execution context shim assembled per tool call by our bridge. */
 export interface ToolExecutionShim {
 	cwd: string;
+	/** Owning dsh session/agent id; defaults to UNOWNED_OWNER when omitted. */
+	ownerId?: string;
+	/** Per-owner durable session directory for archives/board defaults. */
+	sessionDir?: string;
 	sessionManager?: { getSessionDir(): string | null | undefined };
 	modelRegistry?: { getAvailable?(): Array<{ id: string; name?: string; provider: string }> };
 }
