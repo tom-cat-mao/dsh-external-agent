@@ -645,6 +645,9 @@ export function checkClientBundle(stagedDir) {
 		TextEncoder,
 		TextDecoder,
 		AbortController,
+		Response,
+		Request,
+		Headers,
 		Event,
 		EventTarget,
 		document: doc,
@@ -695,6 +698,14 @@ export function checkClientBundle(stagedDir) {
 				return () => {};
 			},
 			bind() { return localeT; },
+			getSnapshot: () => ({ revision: 1 }),
+		},
+		sessionPanelActivities: {
+			register(def) {
+				records.activityRegistered = records.activityRegistered ?? [];
+				records.activityRegistered.push(def);
+				return () => {};
+			},
 		},
 		slots: {
 			register(opts, component) {
@@ -745,18 +756,19 @@ export function checkClientBundle(stagedDir) {
 			if (name === "commandUi") return ctx.commandUi;
 			if (name === "sidebarRight") return ctx.sidebarRight;
 			if (name === "sidebarRightTabs") return ctx.sidebarRightTabs;
+			if (name === "sessionPanelActivities") return ctx.sessionPanelActivities;
 			return undefined;
 		},
 		inject(deps, cb) {
 			const names = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
+			const supported = new Set(["commandUi", "sidebarRight", "sidebarRightTabs", "sessionPanelActivities"]);
+			if (!names.every((n) => supported.has(n))) return () => {};
 			const sub = {
 				...ctx,
-				commandUi: names.includes("commandUi") ? ctx.commandUi : undefined,
+				commandUi: ctx.commandUi,
 			};
-			if (names.includes("commandUi")) {
-				const out = cb(sub);
-				collectDisposer(out, cleanups);
-			}
+			const out = cb(sub);
+			collectDisposer(out, cleanups);
 			return () => {};
 		},
 		logger: { info() {}, warn() {}, error() {}, debug() {} },
@@ -818,6 +830,10 @@ export async function checkPackedTarball(stagedDir, { scratch, rootDir = default
 		tgzPath = path.join(packDir, found[0]);
 	}
 	execFileSync("tar", ["-xzf", tgzPath, "-C", extractDir], { stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 });
+	const rootNodeModules = path.join(rootDir, "node_modules");
+	if (fs.existsSync(rootNodeModules)) {
+		fs.symlinkSync(rootNodeModules, path.join(extractDir, "node_modules"), "dir");
+	}
 
 	const packageRoot = path.join(extractDir, "package");
 	assert.ok(fs.existsSync(packageRoot), "npm tarball must contain top-level package/ directory");
@@ -833,6 +849,7 @@ export async function checkPackedTarball(stagedDir, { scratch, rootDir = default
 		"locale/zh.json",
 		"assets/icon.svg",
 		"README.md",
+		"README.zh-CN.md",
 		"LICENSE",
 	];
 	for (const rel of requiredPacked) {
@@ -937,6 +954,16 @@ async function runAcpHandshake({ args, env, cwd, timeoutMs = 45_000 }) {
 	let stderrText = "";
 	const pending = new Map();
 	let nextId = 1;
+	let spawnFailed = null;
+	child.on("error", (err) => {
+		spawnFailed = err;
+		stderrText += `\nspawn error: ${err.message}`;
+		for (const [, entry] of pending) {
+			clearTimeout(entry.timer);
+			entry.reject(new Error(`dsh spawn failed: ${err.message}`));
+		}
+		pending.clear();
+	});
 
 	child.stderr.setEncoding("utf8");
 	child.stderr.on("data", (chunk) => {
@@ -977,6 +1004,7 @@ async function runAcpHandshake({ args, env, cwd, timeoutMs = 45_000 }) {
 	});
 
 	function call(method, params) {
+		if (spawnFailed) return Promise.reject(new Error(`dsh spawn failed: ${spawnFailed.message}`));
 		const id = nextId++;
 		return new Promise((resolve, reject) => {
 			const timer = setTimeout(() => {
@@ -1069,19 +1097,32 @@ export async function checkRealDsh(stagingDir, { scratch, log = console.log } = 
 	};
 }
 
+export const UNIFIED_TMP_PARENT = "/Users/tomcat/dsh-work/dsh-external-agent/.dev/test-tmp";
+
+const SMOKE_HELP = `Usage: node scripts/smoke-release.mjs [options]
+  --dir <path>      staged package directory (default: dist-dsh-plugin)
+  --root <path>     repository root (default: script repo root)
+  --stage           build and stage before smoke testing
+  --real-dsh        enable real-dsh offline boot checks (default when dsh on PATH)
+  --no-real-dsh     skip real-dsh offline boot checks (also SKIP_DSH_SMOKE=1)
+  --keep            keep scratch directory for debugging
+  --help, -h        show this help
+All scratch/DSH_HOME directories are created under ${UNIFIED_TMP_PARENT}/c5-smoke-* and removed unless --keep.
+`;
+
 /**
  * Run the full offline smoke suite on a staged package directory.
  * Does not build or stage on its own unless `stage: true` (or CLI `--stage`) is given.
- * Scratch and real-dsh DSH_HOME live under `<rootDir>/.dev/smoke-*` and are removed
- * in `finally` unless `keep: true` (`--keep`) is passed.
+ * Scratch and real-dsh DSH_HOME live under unified `.dev/test-tmp/c5-smoke-*` and are
+ * removed in `finally` unless `keep: true` (`--keep`) is passed.
  */
 export async function runSmoke(options = {}) {
 	const rootDir = path.resolve(options.rootDir ?? defaultRepoRoot);
 	const dir = options.dir ?? "dist-dsh-plugin";
 	const stagedDir = path.resolve(rootDir, dir);
-	const scratchParent = path.join(rootDir, ".dev");
+	const scratchParent = UNIFIED_TMP_PARENT;
 	fs.mkdirSync(scratchParent, { recursive: true });
-	const scratch = fs.mkdtempSync(path.join(scratchParent, "smoke-"));
+	const scratch = fs.mkdtempSync(path.join(scratchParent, "c5-smoke-"));
 	const keep = options.keep === true;
 
 	const skipEnv = process.env.SKIP_DSH_SMOKE === "1";
@@ -1090,7 +1131,11 @@ export async function runSmoke(options = {}) {
 	const wantRealDsh = Boolean(realDshFlag) && !skipEnv;
 
 	const checks = [];
+	const prevDshHome = process.env.DSH_HOME;
 	try {
+		// Keep any hub code touching DSH_HOME during mock checks off the real ~/.dsh.
+		process.env.DSH_HOME = path.join(scratch, "mock-dsh-home");
+		fs.mkdirSync(process.env.DSH_HOME, { recursive: true });
 		if (options.stage === true) {
 			stagePackage({ rootDir, outDir: stagedDir, build: true });
 		}
@@ -1127,22 +1172,21 @@ export async function runSmoke(options = {}) {
 			realDsh,
 		};
 	} finally {
+		if (prevDshHome === undefined) delete process.env.DSH_HOME;
+		else process.env.DSH_HOME = prevDshHome;
 		if (!keep) {
 			fs.rmSync(scratch, { recursive: true, force: true });
-			try {
-				fs.rmdirSync(scratchParent);
-			} catch {
-				// .dev is shared and often non-empty; only remove when empty
-			}
 		}
 	}
 }
 
-function parseSmokeArgs(argv) {
+export function parseSmokeArgs(argv) {
 	const options = {};
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
-		if (arg === "--dir") {
+		if (arg === "--help" || arg === "-h") {
+			options.help = true;
+		} else if (arg === "--dir") {
 			options.dir = argv[++i];
 			if (!options.dir) throw new Error("--dir requires a directory path");
 		} else if (arg === "--root") {
@@ -1158,7 +1202,11 @@ function parseSmokeArgs(argv) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-	runSmoke(parseSmokeArgs(process.argv.slice(2)))
+	const parsed = parseSmokeArgs(process.argv.slice(2));
+	if (parsed.help) {
+		console.log(SMOKE_HELP);
+	} else
+	runSmoke(parsed)
 		.then((result) => {
 			console.log(
 				`Smoke OK: staged dsh-external-agent v${result.version} at ${result.stagedDir} ` +

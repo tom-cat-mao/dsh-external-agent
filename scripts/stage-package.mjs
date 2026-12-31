@@ -45,7 +45,7 @@ export function assertSafeStageDir(outDir, rootDir = defaultRepoRoot) {
 	if (resolved.startsWith(`${root}${path.sep}`)) {
 		const rel = path.relative(root, resolved);
 		if (!/^dist[^/\\]*$/.test(rel)) {
-			throw new Error(`Inside rootDir only top-level dist* output directories are allowed, got: ${rel}`);
+			throw new Error(`Refusing stage output directory inside rootDir (only top-level dist* allowed): ${rel}`);
 		}
 	}
 	return resolved;
@@ -129,7 +129,7 @@ export function stagePackage({ rootDir = defaultRepoRoot, outDir = path.join(roo
 
 	const buildScript = path.join(root, "scripts", "build.mjs");
 	if (build && fs.existsSync(buildScript)) {
-		execFileSync(process.execPath, [buildScript], { cwd: root, stdio: "inherit" });
+		execFileSync(process.execPath, [buildScript], { cwd: root, stdio: "inherit", timeout: 120_000 });
 	}
 
 	fs.rmSync(target, { recursive: true, force: true });

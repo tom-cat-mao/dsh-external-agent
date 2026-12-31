@@ -38,14 +38,8 @@ async function loadSmokeModule(): Promise<SmokeModule> {
 }
 
 function makeTmpDir(label: string): string {
-	try {
-		fs.mkdirSync(UNIFIED_TMP_PARENT, { recursive: true });
-		return fs.mkdtempSync(path.join(UNIFIED_TMP_PARENT, `c5-${label}-`));
-	} catch {
-		const fallback = path.join(ROOT, ".dev", "test-tmp");
-		fs.mkdirSync(fallback, { recursive: true });
-		return fs.mkdtempSync(path.join(fallback, `c5-${label}-`));
-	}
+	fs.mkdirSync(UNIFIED_TMP_PARENT, { recursive: true });
+	return fs.mkdtempSync(path.join(UNIFIED_TMP_PARENT, `c5-${label}-`));
 }
 
 function makeFixtureRoot(tmpDir: string, opts: { omitLibClient?: boolean } = {}): string {
@@ -217,7 +211,7 @@ test("stagePackage runs scripts/build.mjs when build is true and present, with f
 		const out = path.join(root, "dist-built-check");
 		const built = stagePackage({ rootDir: root, outDir: out, build: true });
 		assert.equal(fs.readFileSync(path.join(built.outDir, "lib", "index.js"), "utf8"), "export const builtHost = 123;\n");
-		assert.equal(fs.readFileSync(path.join(built.stagedPath ?? path.join(built.outDir, "lib", "client.js")), "utf8"), "window.__builtClient?.ok ?? 0");
+		assert.equal(fs.readFileSync(path.join(built.outDir, "lib", "client.js"), "utf8"), "window.__builtClient = 456;\n");
 
 		// Without scripts/build.mjs, build:true falls back to pre-existing lib/ (partial-checkout tree).
 		fs.rmSync(path.join(root, "scripts", "build.mjs"));
