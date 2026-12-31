@@ -810,6 +810,7 @@ export async function checkPackedTarball(stagedDir, { scratch, rootDir = default
 
 	const rawJson = execFileSync("npm", ["pack", path.resolve(stagedDir), "--pack-destination", packDir, "--json"], {
 		cwd: rootDir,
+		env: { ...process.env },
 		encoding: "utf8",
 		timeout: 60_000,
 		stdio: ["ignore", "pipe", "pipe"],
@@ -829,7 +830,7 @@ export async function checkPackedTarball(stagedDir, { scratch, rootDir = default
 		assert.equal(found.length, 1, `expected exactly one .tgz in ${packDir}, got ${found.join(", ")}`);
 		tgzPath = path.join(packDir, found[0]);
 	}
-	execFileSync("tar", ["-xzf", tgzPath, "-C", extractDir], { stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 });
+	execFileSync("tar", ["-xzf", tgzPath, "-C", extractDir], { env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 });
 	const rootNodeModules = path.join(rootDir, "node_modules");
 	if (fs.existsSync(rootNodeModules)) {
 		fs.symlinkSync(rootNodeModules, path.join(extractDir, "node_modules"), "dir");
@@ -869,7 +870,33 @@ export async function checkPackedTarball(stagedDir, { scratch, rootDir = default
 	return { tarball: path.basename(tgzPath), packedFileCount: packedFiles.length, sizeBytes: fs.statSync(tgzPath).size };
 }
 
+const UNIFIED_C5_SMOKE_PARENT = "/Users/tomcat/dsh-work/dsh-external-agent/.dev/test-tmp";
+
+/**
+ * Hard invariant for every spawned `dsh` process: explicit DSH_HOME and cwd inside
+ * `.dev/test-tmp/c5-*` (never real ~/.dsh, never os.tmpdir()), and offline-only args.
+ */
+function assertSafeDshSpawn(command, args, options) {
+	if (path.basename(String(command)) !== "dsh") return;
+	const env = options?.env;
+	assert.ok(env && typeof env.DSH_HOME === "string" && env.DSH_HOME.trim() !== "", `refusing dsh spawn without explicit DSH_HOME: ${args.join(" ")}`);
+	const homeRel = path.relative(UNIFIED_C5_SMOKE_PARENT, path.resolve(env.DSH_HOME));
+	assert.ok(homeRel.startsWith("c5-") && !homeRel.startsWith("..") && !path.isAbsolute(homeRel), `refusing dsh DSH_HOME outside ${UNIFIED_C5_SMOKE_PARENT}/c5-*: ${env.DSH_HOME}`);
+	const cwd = options?.cwd;
+	assert.ok(typeof cwd === "string" && cwd.trim() !== "", "refusing dsh spawn without explicit cwd");
+	const cwdRel = path.relative(UNIFIED_C5_SMOKE_PARENT, path.resolve(cwd));
+	assert.ok(cwdRel.startsWith("c5-") && !cwdRel.startsWith("..") && !path.isAbsolute(cwdRel), `refusing dsh cwd outside ${UNIFIED_C5_SMOKE_PARENT}/c5-*: ${cwd}`);
+	assert.ok(!args.some((a) => a === "headless" || String(a).includes("session/prompt")), `refusing LLM-capable dsh invocation in smoke: ${args.join(" ")}`);
+	const isAllowed =
+		args.includes("--version") ||
+		args.includes("--dump-config") ||
+		(args[0] === "plugin" && args.includes("add")) ||
+		options?.allowAcpServer === true;
+	assert.ok(isAllowed, `refusing non-offline dsh invocation in smoke: ${args.join(" ")}`);
+}
+
 function spawnSyncChecked(command, args, options, label) {
+	assertSafeDshSpawn(command, args, options);
 	const result = spawnSync(command, args, {
 		encoding: "utf8",
 		timeout: 45_000,
@@ -949,6 +976,7 @@ async function stopChildProcess(child, timeoutMs = 3000) {
 }
 
 async function runAcpHandshake({ args, env, cwd, timeoutMs = 45_000 }) {
+	assertSafeDshSpawn("dsh", args, { cwd, env, allowAcpServer: true });
 	const child = spawn("dsh", args, { cwd, env, stdio: ["pipe", "pipe", "pipe"] });
 	let stdoutBuf = "";
 	let stderrText = "";
@@ -1004,6 +1032,9 @@ async function runAcpHandshake({ args, env, cwd, timeoutMs = 45_000 }) {
 	});
 
 	function call(method, params) {
+		if (method !== "initialize" && method !== "session/new") {
+			return Promise.reject(new Error(`offline smoke ACP forbids method ${method} (only initialize and session/new allowed)`));
+		}
 		if (spawnFailed) return Promise.reject(new Error(`dsh spawn failed: ${spawnFailed.message}`));
 		const id = nextId++;
 		return new Promise((resolve, reject) => {
@@ -1039,16 +1070,12 @@ async function runAcpHandshake({ args, env, cwd, timeoutMs = 45_000 }) {
 }
 
 export async function checkRealDsh(stagingDir, { scratch, log = console.log } = {}) {
-	const versionProbe = spawnSync("dsh", ["--version"], { encoding: "utf8", timeout: 10_000 });
-	if (versionProbe.error || versionProbe.status !== 0) {
-		log("real-dsh: dsh binary not found on PATH; skipping real-dsh offline boot check");
-		return { skipped: true, reason: "dsh binary not on PATH" };
-	}
-	const dshVersion = String(versionProbe.stdout ?? "").trim();
-	const dshHome = path.join(scratch, "dsh-home");
-	const profileName = "ea-smoke";
-	const disableOverlay = path.join(scratch, "disable-external-agent.yml");
-	fs.writeFileSync(disableOverlay, "- id: external-agent\n  disabled: true\n", "utf8");
+	const resolvedScratch = path.resolve(scratch);
+	fs.mkdirSync(resolvedScratch, { recursive: true });
+	const dshHome = path.join(resolvedScratch, "dsh-home");
+	const dshCwd = path.join(resolvedScratch, "dsh-cwd");
+	fs.mkdirSync(dshHome, { recursive: true });
+	fs.mkdirSync(dshCwd, { recursive: true });
 
 	const env = { ...process.env, DSH_HOME: dshHome, NO_COLOR: "1" };
 	delete env.DSH_EXTERNAL_AGENT_CHILD;
@@ -1057,7 +1084,19 @@ export async function checkRealDsh(stagingDir, { scratch, log = console.log } = 
 	env.npm_config_fund = "false";
 	env.npm_config_update_notifier = "false";
 
-	const runDsh = (args, label) => spawnSyncChecked("dsh", args, { cwd: stagingDir, env }, label);
+	const versionArgs = ["--version"];
+	assertSafeDshSpawn("dsh", versionArgs, { cwd: dshCwd, env });
+	const versionProbe = spawnSync("dsh", versionArgs, { cwd: dshCwd, env, encoding: "utf8", timeout: 10_000 });
+	if (versionProbe.error || versionProbe.status !== 0) {
+		log("real-dsh: dsh binary not found on PATH; skipping real-dsh offline boot check");
+		return { skipped: true, reason: "dsh binary not on PATH" };
+	}
+	const dshVersion = String(versionProbe.stdout ?? "").trim();
+	const profileName = "ea-smoke";
+	const disableOverlay = path.join(resolvedScratch, "disable-external-agent.yml");
+	fs.writeFileSync(disableOverlay, "- id: external-agent\n  disabled: true\n", "utf8");
+
+	const runDsh = (args, label) => spawnSyncChecked("dsh", args, { cwd: dshCwd, env }, label);
 
 	runDsh(["--profile", profileName, "--from-default-profile", "acp", "--dump-config"], "init temp acp profile");
 	runDsh(["plugin", "--profile", profileName, "add", "--offline", `link:${stagingDir}`], "dsh plugin add link staged package");
@@ -1082,7 +1121,7 @@ export async function checkRealDsh(stagingDir, { scratch, log = console.log } = 
 	const acp = await runAcpHandshake({
 		args: ["--profile", profileName],
 		env,
-		cwd: stagingDir,
+		cwd: dshCwd,
 		timeoutMs: 45_000,
 	});
 
@@ -1097,7 +1136,7 @@ export async function checkRealDsh(stagingDir, { scratch, log = console.log } = 
 	};
 }
 
-export const UNIFIED_TMP_PARENT = "/Users/tomcat/dsh-work/dsh-external-agent/.dev/test-tmp";
+export const UNIFIED_TMP_PARENT = UNIFIED_C5_SMOKE_PARENT;
 
 const SMOKE_HELP = `Usage: node scripts/smoke-release.mjs [options]
   --dir <path>      staged package directory (default: dist-dsh-plugin)
