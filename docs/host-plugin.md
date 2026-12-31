@@ -14,7 +14,7 @@ Root and staged `package.json` share:
 
 Named exports only (`name`, `inject`, `Config`, `apply`, `readLazyFlag`) — **no `export default`** (Cordis `unwrapExports` replaces namespace with default). `inject` = `["tools", "systemPrompt", "skills", "commands", "agents", "workingDirectory"]`.
 
-`Config = z.object({ lazyTools: z.boolean().default(true).description(...).volatile() })` with `z` from `@deepseek-ai/schemastery`. `.volatile()` supplies a `Volatile<boolean>` cell and auto-builds the Web Plugins settings form; `loader/volatile-update` triggers reconcile. `readLazyFlag` accepts cells, wrappers or booleans. Optional `connection` and browser services mount via `ctx.inject([...], cb)` so ACP/headless never block. `apply` first returns for `DSH_EXTERNAL_AGENT_CHILD === "1"` or `DSH_CHILD_DISABLE_EXTERNAL_AGENT === "1"`.
+`Config = z.object({ lazyTools: z.boolean().default(true).description(...).volatile() })` with `z` from `@deepseek-ai/schemastery`. `.volatile()` supplies a `Volatile<boolean>` cell and set via profile `cordis.patch.yml` `config` or `settings/update`. `loader/volatile-update` triggers reconcile. `readLazyFlag` accepts cells, wrappers or booleans. Optional `connection` and browser services mount via `ctx.inject([...], cb)` so ACP/headless never block. `apply` first returns for `DSH_EXTERNAL_AGENT_CHILD === "1"` or `DSH_CHILD_DISABLE_EXTERNAL_AGENT === "1"`.
 
 ## Tools, lazy registry, skill and guidance
 

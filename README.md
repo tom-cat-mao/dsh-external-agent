@@ -4,7 +4,7 @@ English | [中文](README.zh-CN.md)
 
 A [DeepSeek Harness (`dsh`)](https://github.com/deepseek-ai/deepseek-harness) plugin porting [`pi-external-agent`](https://github.com/tom-cat-mao/pi-external-agent): dispatch coding tasks to seven external agent CLIs (`pi`, `codex`, `claude`, `kimi`, `codebuddy`, `qoder`, child `dsh`), keep persistent sessions for steering and follow-ups, and watch the fleet in the Web UI.
 
-Features: seven model tools (`external_agent_*`), per-owner lazy activation of the session-only four, owner-scoped `<system-reminder>` completion/stall envelopes, capability-index skill `external-agent`, prompt guidance section, five output-contract templates, answer archive with paged recall, `verify`, isolated git worktrees, `compare` evidence board, worker-to-worker relay, adaptive stall watchdog (no wall-clock kill), and a Web Fleet UI (7 tool cards, right-sidebar Fleet tab via `/fleet`, live SSE, session island activity). Requires `dsh >=0.4.0-rc.2 <0.5.0` (Node `^24.22.3 || >=26.13.1`) and whichever target CLIs you use.
+Features: seven model tools (`external_agent_*`), per-owner lazy activation of the session-only four, owner-scoped `<system-reminder>` completion/stall envelopes, capability-index skill `external-agent`, prompt guidance section, five output-contract templates, answer archive with paged recall, `verify`, isolated git worktrees, `compare` evidence board, worker-to-worker relay, adaptive stall watchdog (no wall-clock kill), and a Web Fleet UI (7 tool cards, right-sidebar Fleet tab via `/fleet`, live SSE, session panel activity). Requires `dsh >=0.4.0-rc.2 <0.5.0` (Node `^24.22.3 || >=26.13.1`) and whichever target CLIs you use.
 
 ## Install
 
@@ -30,7 +30,7 @@ tar -xzf dsh-external-agent-0.1.0.tgz && dsh plugin --profile web add "$PWD/pack
 - Lazy tools: with `lazyTools: true` (default), `start`/`status`/`stop` stay active per session and the other four activate on that session's first real dispatch. All seven tool schemas stay registered; human UI and prompt guidance adapt per owner.
 - Notifications: settle and stall notices arrive in `<system-reminder><external-agent-notification>` envelopes via `Agent.steer` / `Agent.followup`, or buffer until your next message for `notify: "nextTurn"`. `notify: "off"` disables pushes. End your turn after dispatching — never sleep-poll.
 - Skill & prompt: the model loads skill `external-agent` (invocable with `/external-agent`) for the full matrix and knobs; a system prompt section gives concise active-tool guidance.
-- Human commands & UI: `/external-agents` (`list`, `status`, `stop`, `steer`, `follow-up`, `close` — scoped to your session, no model turn), `/external-agent-stats` (CLI-reported usage/cost), `/fleet` (pure client command opening the right-sidebar Fleet tab with live SSE, inline steer/follow-up/stop/close, paged answers, context meter and verify badges), plus custom cards on all seven tool calls and optional session island activity.
+- Human commands & UI: `/external-agents` (`list`, `status`, `stop`, `steer`, `follow-up`, `close` — scoped to your session, no model turn), `/external-agent-stats` (CLI-reported usage/cost), `/fleet` (pure client command opening the right-sidebar Fleet tab with live SSE, inline steer/follow-up/stop/close, paged answers, context meter and verify badges), plus custom cards on all seven tool calls and optional session panel activity.
 
 ## Agents
 
@@ -48,7 +48,7 @@ All seven accept `readonly` / `write` / `yolo` (default `yolo`).
 Verification status: live `dsh` host (`kimi-coding/k3.2-flash`) tested with real child `pi` (`kimi-coding/k3.2-flash`), child `codex` (`kimi-k3.2-flash`, start/wait/follow_up/steer/readonly sandbox) and child `dsh` (anti-recursion A/B/C + live turns); Web UI verified in real Chromium (`dsh web`). `claude`, `kimi`, `codebuddy`, `qoder` are offline-protocol-verified only (live `claude` deliberately never run). See [docs/postmortem/2026-12-dsh-port-verification.md](docs/postmortem/2026-12-dsh-port-verification.md).
 
 ## Config, templates and worktrees
-- `lazyTools` is a Schemastery `.volatile()` boolean setting, editable live in the Web Plugins settings form.
+- `lazyTools` is a Schemastery `.volatile()` boolean (default `true`). Set it in profile `cordis.patch.yml` (`- id: external-agent` / `config: { lazyTools: false }`) or via `settings/update`; changes apply live.
 - Template overrides: `<project>/.dsh/external-agent/templates/<name>.md` → `~/.dsh/external-agent/templates/<name>.md` → builtin (`evidence-research`, `verify-report`, `review-report`, `relay-envelope`, `board-entry`).
 - `isolate: true` creates `<git-toplevel>/.external-agent/worktrees/<taskId>` on branch `ea-<taskId>`; never auto-merged or deleted. Stored answers live under `$DSH_HOME/external-agent/<ownerId>/answers/`.
 

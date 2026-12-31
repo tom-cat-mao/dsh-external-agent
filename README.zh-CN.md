@@ -48,7 +48,7 @@ tar -xzf dsh-external-agent-0.1.0.tgz && dsh plugin --profile web add "$PWD/pack
 实测边界：真实 `dsh` 宿主（`kimi-coding/k3.2-flash`）已联调真实子 `pi`（`kimi-coding/k3.2-flash`）、子 `codex`（`kimi-k3.2-flash`，start/wait/follow_up/steer/readonly 沙箱拦截）与子 `dsh`（反递归 A/B/C + 真实模型回合），Web UI 已在真实 Chromium（`dsh web`）中验证。`claude`、`kimi`、`codebuddy`、`qoder` 仅有离线协议测试（按约束从不实跑 `claude`）。详见 [docs/postmortem/2026-12-dsh-port-verification.md](docs/postmortem/2026-12-dsh-port-verification.md)。
 
 ## 配置、模板与 worktree
-- `lazyTools` 是 Schemastery `.volatile()` 布尔设置，可在 Web Plugins 设置表单中即时修改。
+- `lazyTools` 是 Schemastery `.volatile()` 布尔项（默认 `true`）：在 profile 的 `cordis.patch.yml` 中写 `- id: external-agent` + `config: { lazyTools: false }`，或通过 `settings/update` 修改，实时生效。
 - 模板覆盖顺序：`<project>/.dsh/external-agent/templates/<name>.md` → `~/.dsh/external-agent/templates/<name>.md` → 内置模板（`evidence-research`、`verify-report`、`review-report`、`relay-envelope`、`board-entry`）。
 - `isolate: true` 创建 `<git-toplevel>/.external-agent/worktrees/<taskId>`（分支 `ea-<taskId>`），从不自动合并或删除；答案归档保存在 `$DSH_HOME/external-agent/<ownerId>/answers/`。
 
