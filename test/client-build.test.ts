@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { EXTERNAL_AGENT_TOOL_NAMES } from '../src/ui-types.ts';
 import { en, zh } from '../src/client/locale.ts';
+import { cssText } from '../src/client/styles.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const EXPECTED_PLATFORM_MODULES = [
@@ -1255,4 +1256,23 @@ test('FleetPanel renders live summary, filters, paging, steer/follow-up composer
 		0,
 		'all panel EventSources closed on unmount',
 	);
+});
+
+test('client manifest declares command/session-panel inject peers and meter track has visible border background', () => {
+	const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
+		dsh: { client: { inject: string[] } };
+	};
+	for (const required of [
+		'@deepseek-ai/dsh-client-ui-renderer',
+		'@deepseek-ai/dsh-client-locale',
+		'@deepseek-ai/dsh-client-ui-tool',
+		'@deepseek-ai/dsh-client-ui-sidebar-right',
+		'@deepseek-ai/dsh-client-ui-commands',
+		'@deepseek-ai/dsh-client-ui-session-panel',
+	]) {
+		assert.ok(pkg.dsh.client.inject.includes(required), `missing dsh.client.inject entry ${required}`);
+	}
+	const meterRule = cssText.match(/\.ea-meter\s*\{[^}]*\}/)?.[0] ?? '';
+	assert.ok(meterRule.includes('var(--dsw-alias-border-l2'), 'meter track uses a visible border token instead of a white surface layer');
+	assert.ok(!meterRule.includes('--dsw-alias-bg-layer-3'), 'meter track must not blend into surface bg-layer-3');
 });

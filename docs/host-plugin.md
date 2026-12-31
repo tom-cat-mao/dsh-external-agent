@@ -7,7 +7,7 @@ How `dsh-external-agent` integrates with DeepSeek Harness (`dsh >=0.4.0-rc.2 <0.
 Root and staged `package.json` share:
 - `main: "./lib/index.js"`, `type: "module"`, `exports` (`"."`, `"./client"` → `./lib/client.js`, `"./icon"`, `"./locale/*.json"`, `"./package.json"`).
 - `dsh.bundle.patch: "./cordis.patch.yml"` inserting one row `{ id: external-agent, name: dsh-external-agent }`. Profiles list `"dsh-external-agent"` in `dsh.profile.bundles`; overlays disable it with non-insert `{ id: external-agent, disabled: true }` on row id `external-agent`.
-- `dsh.client` `{ platform: "web", inject: [...renderer/locale/ui-tool/sidebar packages], external: [] }`, `icon: "./assets/icon.svg"`, `locale/en.json` and `locale/zh.json` metadata.
+- `dsh.client` `{ platform: "web", inject: [...renderer/locale/ui-tool/sidebar/command/session-panel packages], external: [] }`, `icon: "./assets/icon.svg"`, `locale/en.json` and `locale/zh.json` metadata.
 - `engines`: node `^24.22.3 || >=26.13.1`, dsh `>=0.4.0-rc.2 <0.5.0` (dsh preflight checks semver with `includePrerelease: true`; `>=0.4.0` would exclude `0.4.0-rc.2`).
 
 ## Exports, Config and services
