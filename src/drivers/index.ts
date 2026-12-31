@@ -411,7 +411,7 @@ export const SESSION_DRIVERS: Partial<Record<AgentId, () => SessionDriver>> = {
 			// dsh spells the ACP entry as a profile rather than a flag, and --patch is
 			// a LAUNCHER flag, so both belong in the entry argv. The overlay pins the
 			// permission row before any session can be created.
-			acpArgv: ["--profile", DSH_ACP_PROFILE, "--patch", dshOverlayPath()],
+			acpArgv: () => ["--profile", DSH_ACP_PROFILE, "--patch", dshOverlayPath()],
 			// ACP config options carry the model and effort per session; there is no
 			// startup model or effort flag on this CLI.
 			baseArgv: () => [],
@@ -424,7 +424,14 @@ export const SESSION_DRIVERS: Partial<Record<AgentId, () => SessionDriver>> = {
 				return {
 					// DSH_HOME is deleted, not set: an ambient value would point the
 					// child at a home that was neither provisioned nor anchored.
-					env: { DSH_PERMISSION_MODE: dshPermissionMode(input.mode), DSH_HOME: undefined },
+					// DSH_EXTERNAL_AGENT_CHILD arms our host plugin's apply guard in
+					// this child process only (host process.env is never mutated).
+					env: {
+						DSH_PERMISSION_MODE: dshPermissionMode(input.mode),
+						DSH_EXTERNAL_AGENT_CHILD: "1",
+						DSH_TELEMETRY_DISABLED: "1",
+						DSH_HOME: undefined,
+					},
 					...(launch.warning ? { warning: launch.warning } : {}),
 				};
 			},

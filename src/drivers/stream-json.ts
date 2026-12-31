@@ -45,7 +45,7 @@ import {
  *
  * Key differences from qoder:
  *   - No version gate for steer (claude always supports it over stream-json)
- *   - effort levels: low|medium|high|xhigh|max (no ultracode in pi domain)
+ *   - effort levels: low|medium|high|xhigh|max (no ultracode effort level)
  *   - permission tiers map directly: dontAsk/acceptEdits/bypassPermissions
  */
 function contextWindowFromModelUsage(obj: any, model: string | undefined): number | undefined {
@@ -149,7 +149,7 @@ export class ClaudeStreamJsonDriver extends StdioProcess implements SessionDrive
 		this.cliCapabilities.clear();
 		this.steers.clear();
 		const ready = this.awaitInit();
-		this.spawnProcess(ADAPTERS.claude.bin, argv, input.cwd);
+		this.spawnProcess(ADAPTERS.claude.bin, argv, input.cwd, input.env);
 		const initId = `c${++this.controlSeq}`;
 		this.initRequestId = initId;
 		this.writeLine({ type: "control_request", request_id: initId, request: { subtype: "initialize" } });
@@ -481,7 +481,7 @@ export class ClaudeStreamJsonDriver extends StdioProcess implements SessionDrive
 				this.mode !== "write" && this.mode !== "yolo"
 					? {
 							behavior: "deny",
-							message: `${this.mode} mode does not auto-allow this tool, and pi-external-agent exposes no permission prompt channel.`,
+							message: `${this.mode} mode does not auto-allow this tool, and dsh-external-agent exposes no permission prompt channel.`,
 							...(typeof request.tool_use_id === "string" ? { toolUseID: request.tool_use_id } : {}),
 						}
 					: {
@@ -662,7 +662,7 @@ export class QoderStreamJsonDriver extends StdioProcess implements SessionDriver
 		// 1.2.7 HeadlessSession does NOT support the `initialize` control request (returns unsupported_request)
 		// and emits system/init lazily only after the first user input triggers runStreamInitialization().
 		this.booting = true;
-		this.spawnProcess(ADAPTERS.qoder.bin, argv, input.cwd);
+		this.spawnProcess(ADAPTERS.qoder.bin, argv, input.cwd, input.env);
 		this.turnStarted = true;
 		this.markActive();
 		this.sendUserMessage(input.task);
@@ -1033,7 +1033,7 @@ export class QoderStreamJsonDriver extends StdioProcess implements SessionDriver
 					? { behavior: "allow", updatedInput: request.input ?? {}, ...(typeof request.tool_use_id === "string" ? { toolUseID: request.tool_use_id } : {}) }
 					: {
 							behavior: "deny",
-							message: `${this.mode} mode does not auto-allow this tool, and pi-external-agent exposes no permission prompt channel.`,
+							message: `${this.mode} mode does not auto-allow this tool, and dsh-external-agent exposes no permission prompt channel.`,
 							...(typeof request.tool_use_id === "string" ? { toolUseID: request.tool_use_id } : {}),
 						};
 			this.writeLine({ type: "control_response", response: { subtype: "success", request_id: requestId, response } });

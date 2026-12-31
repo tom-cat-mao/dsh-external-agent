@@ -86,7 +86,7 @@ export class PiRpcDriver extends StdioProcess implements SessionDriver {
 	}
 
 	async start(input: SessionStartInput): Promise<void> {
-		this.spawnProcess(ADAPTERS.pi.bin, this.buildArgv(input), input.cwd);
+		this.spawnProcess(ADAPTERS.pi.bin, this.buildArgv(input), input.cwd, input.env);
 		// Pre-prompt 5s-capped best-effort get_state learns the resolved model (even
 		// when --model was omitted) and its contextWindow; post-settle refreshes are
 		// fire-and-forget. Neither blocks a running turn.
