@@ -19,6 +19,9 @@ export async function buildHost(options = {}) {
 		target: 'node24',
 		outfile,
 		external: ['node:*', '@deepseek-ai/*'],
+		banner: {
+			js: "import { createRequire as __eaCreateRequire } from 'node:module';\nconst require = __eaCreateRequire(import.meta.url);",
+		},
 		sourcemap: false,
 		legalComments: 'none',
 	});
