@@ -62,4 +62,14 @@ export function formatMeterSnapshot(snapshot: MeterSnapshot): string {
 
 export function scanWatchdogs(): void {}
 
+export function setOwnerLazyParking(ownerId: string, park: boolean): void {
+	void ownerId;
+	void park;
+}
+
+export function getActiveToolNamesForOwner(ownerId: string): string[] {
+	void ownerId;
+	return [];
+}
+
 export const stallTestApi = {};

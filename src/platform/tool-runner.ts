@@ -21,6 +21,8 @@ export interface RunToolResult {
 	text: string;
 	details: Record<string, unknown>;
 	isError?: boolean;
+	/** Present for paged answer reads (external_agent_status with offset). */
+	page?: { text: string; nextOffset?: number; eof: boolean };
 }
 
 export interface CreateDshToolOptions {
