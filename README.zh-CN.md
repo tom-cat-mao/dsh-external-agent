@@ -45,7 +45,7 @@ tar -xzf dsh-external-agent-0.1.0.tgz && dsh plugin --profile web add "$PWD/pack
 | `claude` | 支持 | 支持 | stream-json；effort low–max |
 | `dsh` | 不支持 | 支持 | ACP `configOptions` 解析 model/effort；三重防递归守卫 |
 
-实测边界：`pi` 目标在集成阶段做过真实模型联调；子 `dsh` 做过离线验证（`--dump-config`、overlay 禁用插件、ACP `initialize` + `session/new`）；`codex`、`claude`、`kimi`、`codebuddy`、`qoder` 仅通过离线协议/适配器测试（本环境按约束刻意不跑 live `claude` 与 live `codex`）。
+实测边界：真实 `dsh` 宿主（`kimi-coding/k3.2-flash`）已联调真实子 `pi`（`kimi-coding/k3.2-flash`）、子 `codex`（`kimi-k3.2-flash`，start/wait/follow_up/steer/readonly 沙箱拦截）与子 `dsh`（反递归 A/B/C + 真实模型回合），Web UI 已在真实 Chromium（`dsh web`）中验证。`claude`、`kimi`、`codebuddy`、`qoder` 仅有离线协议测试（按约束从不实跑 `claude`）。详见 [docs/postmortem/2026-12-dsh-port-verification.md](docs/postmortem/2026-12-dsh-port-verification.md)。
 
 ## 配置、模板与 worktree
 - `lazyTools` 是 Schemastery `.volatile()` 布尔设置，可在 Web Plugins 设置表单中即时修改。

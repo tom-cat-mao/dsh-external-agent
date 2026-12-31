@@ -1,6 +1,6 @@
 # Adapters
 
-Matrix of `ADAPTERS` in `src/adapters.ts` and `SESSION_DRIVERS` in `src/drivers/index.ts`. All seven targets support `readonly`, `write`, `yolo` with default `yolo`; omitted mode uses the default and unsupported values refuse. Live `claude` and `codex` runs are outside this repo's test environment contract (offline protocol tests only); `pi` and offline child `dsh` checks are covered by integration/dsh checks.
+Matrix of `ADAPTERS` in `src/adapters.ts` and `SESSION_DRIVERS` in `src/drivers/index.ts`. All seven targets support `readonly`, `write`, `yolo` with default `yolo`; omitted mode uses the default and unsupported values refuse. `pi`, `codex` (`kimi-k3.2-flash`) and child `dsh` also have recorded live runs from a real `dsh` host (see [postmortem](postmortem/2026-12-dsh-port-verification.md)); `claude`, `kimi`, `codebuddy` and `qoder` are verified by offline protocol tests only, and live `claude` is never run in tests.
 
 | Agent (`bin`) | Modes default `yolo` | Read-only bound by | Effort | Steer | Follow-up |
 |---|---|---|---|---|---|

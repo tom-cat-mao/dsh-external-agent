@@ -21,6 +21,7 @@ Working rules for agents editing this repository (`dsh-external-agent`, a DeepSe
 - `npm run typecheck` — `tsc --noEmit` (erasable TS only, `.ts`/`.tsx` import specifiers).
 - `npm test` — full offline suite (`node --test "test/**/*.test.ts"`); run single file with `node --test test/<file>.test.ts`.
 - `npm run stage` and `npm run smoke` — stage prebuilt package and smoke it (`npm run smoke -- --no-real-dsh` skips the real-`dsh` offline check).
+- `node scripts/e2e-live.mjs` / `node scripts/e2e-codex-live.mjs` — opt-in live model E2E (`pi` or `codex` child); manual only, never run in CI/`npm test`.
 
 Release: push `vX.Y.Z` matching `package.json` `version` (or `workflow_dispatch` `tag`) → [.github/workflows/release.yml](.github/workflows/release.yml) gates, stages, smokes, packs `.tgz` + `.sha256` into GitHub Release. Never `npm publish`. Details: [docs/release.md](docs/release.md).
 
@@ -30,7 +31,7 @@ Release: push `vX.Y.Z` matching `package.json` `version` (or `workflow_dispatch`
 - **Permission tiers enforced mechanically** by target sandbox/CLI rules or driver protocol denials, never prompt requests; unprovable readonly/write refuses. See [docs/adapters.md](docs/adapters.md).
 - **One tool surface with seven tools** and an `agent` enum, owner-scoped per dsh agent/session. See [.agents/notes/implemented/2026-08-17-single-tool-surface.md](.agents/notes/implemented/2026-08-17-single-tool-surface.md) and [.agents/notes/implemented/2026-12-31-dsh-owner-scoped-tasks.md](.agents/notes/implemented/2026-12-31-dsh-owner-scoped-tasks.md).
 - **Host peers stay external, third-party code bundled**: `@deepseek-ai/*` peers resolve from the host; `typebox`/`yaml` inline into `lib/index.js`; staged package has zero runtime `dependencies` and no `scripts`.
-- **Live test constraints**: never live-test `claude` or `codex`; `npm test` stays offline; temp `DSH_HOME`/scratch live under `.dev/test-tmp` and are deleted. Non-trivial changes ship with a note in `.agents/notes/implemented/`.
+- **Live test constraints**: never live-test `claude`; `npm test` stays offline; temp `DSH_HOME`/scratch live under `.dev/test-tmp` and are deleted. Non-trivial changes ship with a note in `.agents/notes/implemented/`.
 
 ## Documentation rules
 

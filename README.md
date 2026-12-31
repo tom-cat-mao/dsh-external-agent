@@ -45,7 +45,7 @@ All seven accept `readonly` / `write` / `yolo` (default `yolo`).
 | `claude` | yes | yes | stream-json; effort low–max |
 | `dsh` | no | yes | ACP `configOptions` model/effort; triple anti-recursion guard |
 
-Verification status: `pi` target verified live in the integration phase; child `dsh` verified offline (`--dump-config`, overlay recursion disable, ACP `initialize` + `session/new`); `codex`, `claude`, `kimi`, `codebuddy`, `qoder` verified by offline protocol/adapter tests only (live `claude` and live `codex` deliberately not run in this environment).
+Verification status: live `dsh` host (`kimi-coding/k3.2-flash`) tested with real child `pi` (`kimi-coding/k3.2-flash`), child `codex` (`kimi-k3.2-flash`, start/wait/follow_up/steer/readonly sandbox) and child `dsh` (anti-recursion A/B/C + live turns); Web UI verified in real Chromium (`dsh web`). `claude`, `kimi`, `codebuddy`, `qoder` are offline-protocol-verified only (live `claude` deliberately never run). See [docs/postmortem/2026-12-dsh-port-verification.md](docs/postmortem/2026-12-dsh-port-verification.md).
 
 ## Config, templates and worktrees
 - `lazyTools` is a Schemastery `.volatile()` boolean setting, editable live in the Web Plugins settings form.
