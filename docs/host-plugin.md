@@ -1,20 +1,20 @@
 # Host plugin contract
 
-How `dsh-external-agent` integrates with DeepSeek Harness (`dsh >=0.4.0-rc.2 <0.5.0`).
+How `dsh-external-agent` integrates with DeepSeek Harness (`dsh >=0.4.0-rc.2 <0.5.0`; devDeps offline baseline `0.4.1-alpha.1`).
 
 ## Manifest and row
 
 Root and staged `package.json` share:
 - `main: "./lib/index.js"`, `type: "module"`, `exports` (`"."`, `"./client"` → `./lib/client.js`, `"./icon"`, `"./locale/*.json"`, `"./package.json"`).
 - `dsh.bundle.patch: "./cordis.patch.yml"` inserting one row `{ id: external-agent, name: dsh-external-agent }`. Profiles list `"dsh-external-agent"` in `dsh.profile.bundles`; overlays disable it with non-insert `{ id: external-agent, disabled: true }` on row id `external-agent`.
-- `dsh.client` `{ platform: "web", inject: [...renderer/locale/ui-tool/sidebar/command/session-panel packages], external: [] }`, `icon: "./assets/icon.svg"`, `locale/en.json` and `locale/zh.json` metadata.
+- `dsh.client` has `platform: "web"`, `external: []`, `inject` = 6 packages under `@deepseek-ai/dsh-client-` (`ui-renderer`,`locale`,`ui-tool`,`ui-sidebar-right`,`ui-commands`,`ui-session-panel`), `icon: "./assets/icon.svg"`, `locale/en.json` and `locale/zh.json` metadata.
 - `engines`: node `^24.22.3 || >=26.13.1`, dsh `>=0.4.0-rc.2 <0.5.0` (dsh preflight checks semver with `includePrerelease: true`; `>=0.4.0` would exclude `0.4.0-rc.2`).
 
 ## Exports, Config and services
 
 Named exports only (`name`, `inject`, `Config`, `apply`, `readLazyFlag`) — **no `export default`** (Cordis `unwrapExports` replaces namespace with default). `inject` = `["tools", "systemPrompt", "skills", "commands", "agents", "workingDirectory"]`.
 
-`Config = z.object({ lazyTools: z.boolean().default(true).description(...).volatile() })` with `z` from `@deepseek-ai/schemastery`. `.volatile()` supplies a `Volatile<boolean>` cell and set via profile `cordis.patch.yml` `config` or `settings/update`. `loader/volatile-update` triggers reconcile. `readLazyFlag` accepts cells, wrappers or booleans. Optional `connection` and browser services mount via `ctx.inject([...], cb)` so ACP/headless never block. `apply` first returns for `DSH_EXTERNAL_AGENT_CHILD === "1"` or `DSH_CHILD_DISABLE_EXTERNAL_AGENT === "1"`.
+`Config = z.object({ lazyTools: z.boolean().default(true).description(...).volatile() })` with `z` from `@deepseek-ai/schemastery`. `.volatile()` supplies a `Volatile<boolean>` cell set via profile `cordis.patch.yml` `config` or `settings/update`. `loader/volatile-update` triggers reconcile. `readLazyFlag` accepts cells, wrappers or booleans. Optional `connection` and browser services mount via `ctx.inject([...], cb)` so ACP/headless never block. `apply` first returns for `DSH_EXTERNAL_AGENT_CHILD === "1"` or `DSH_CHILD_DISABLE_EXTERNAL_AGENT === "1"`.
 
 ## Tools, lazy registry, skill and guidance
 
@@ -39,6 +39,6 @@ Mounted via `ctx.inject(['connection'], scope => scope.connection.fetch.register
 
 ## Bundling, peers and teardown
 
-Host esbuild externalizes only `node:*` and `@deepseek-ai/*` (inlining `typebox`/`yaml`), so staged package has **zero `dependencies`/`scripts`** and 10 host peers at `"*"` (profiles set `autoInstallPeers: false`); a `createRequire` banner supports CJS helpers. Client `lib/client.js` wraps CJS in `window.__ModuleLoader__.load({ id: 'dsh-external-agent', factory })` requiring only the 12 `PLATFORM_MODULES`.
+Host esbuild externalizes `node:*` and `@deepseek-ai/*` (inlining `typebox`/`yaml`); staged package has **zero `dependencies`/`scripts`**, 10 host peers at `"*"` (profiles set `autoInstallPeers: false`) and a `createRequire` banner. Client `lib/client.js` wraps CJS in `window.__ModuleLoader__.load({ id: 'dsh-external-agent', factory })` requiring only the 12 `PLATFORM_MODULES`.
 
 Disposal: one idempotent `ctx.effect` teardown (`tornDown` guard) runs `shutdownHub()` (stops tasks, kills drivers, clears timers/bridges/tasks), removes `process.on('exit')` fallback, aborts HTTP/SSE lifetime and deregisters routes, disposes lazy controller/restores `toolListHooks.forOwner`, disposes Cordis fiber/effect handles (bridges, skill, commands, guidance, listeners), clears `nextTurnQueue` and restores `finalizeHooks.exec` — leaving no duplicate timers or orphan children on HMR.

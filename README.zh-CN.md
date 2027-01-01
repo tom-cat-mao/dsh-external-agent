@@ -27,10 +27,10 @@ tar -xzf dsh-external-agent-0.1.0.tgz && dsh plugin --profile web add "$PWD/pack
 
 ## 用法
 - 工具：`external_agent_start`（后台派发，立即返回 taskId）、`external_agent_status`（进度、舰队汇总、用 `taskId` + `offset` 分页召回答案）、`external_agent_wait`（轮内等待）、`external_agent_compare`（同一任务发给 2–8 个 agent 并排对照）、`external_agent_steer`（step 边界引导）、`external_agent_follow_up`（同会话续问或用 `fromTaskId` relay）、`external_agent_stop`。
-- 懒加载：默认 `lazyTools: true`，每个会话初始激活 `start`/`status`/`stop`，首次真实派发后按 owner 追加其余四个；七个工具始终注册。
+- 懒加载：默认 `lazyTools: true`，每个会话初始激活 `start`/`status`/`stop`，首次真实派发后按 owner 追加其余四个；七个工具 schema 始终注册，人类界面与提示引导按 owner 适配。
 - 通知：完成与停滞通知通过 `Agent.steer` / `Agent.followup` 包在 `<system-reminder><external-agent-notification>` 信封里送达；`notify: "nextTurn"` 会缓存到用户下一条消息时一起投递；`notify: "off"` 关闭推送。派发后可直接结束当前轮，切勿轮询空转。
 - Skill 与提示词：模型按需加载 skill `external-agent`（用户可用 `/external-agent` 调用）查矩阵与参数细节；系统提示词段提供精简的当前激活工具引导。
-- 人类命令与界面：`/external-agents`（`list`、`status`、`stop`、`steer`、`follow-up`、`close`，仅作用于当前会话 owner，不触发模型轮）、`/external-agent-stats`（CLI 自报用量/费用）、`/fleet`（纯前端命令打开右侧 Fleet 标签页，含实时 SSE、行内 steer/follow-up/stop/close、答案分页、上下文占用与验收徽标），另有全部七张工具卡片和可选会话岛活动项。
+- 人类命令与界面：`/external-agents`（`list`、`status`、`stop`、`steer`、`follow-up`、`close`，仅作用于当前会话 owner，不触发模型轮）、`/external-agent-stats`（CLI 自报用量/费用）、`/fleet`（纯前端命令打开右侧 Fleet 标签页，含实时 SSE、行内 steer/follow-up/stop/close、答案分页、上下文占用与验收徽标），另有全部七张工具卡片和可选会话面板活动项。
 
 ## Agent 支持矩阵
 

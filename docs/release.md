@@ -12,9 +12,11 @@ Prebuilt JavaScript plugin distribution via GitHub Releases — no npm registry 
 
 Real-`dsh` check defaults on when `dsh` is on `PATH` (`--no-real-dsh` or `SKIP_DSH_SMOKE=1` skips) with temp `DSH_HOME` in `.dev/test-tmp/c5-smoke-*`: inits `ea-smoke` from `acp`, runs `dsh plugin --profile ea-smoke add --offline link:<stagedDir>`, checks `dsh --profile ea-smoke --dump-config` enabled and `disabled: true` with `--patch` (`- id: external-agent\n  disabled: true`), plus offline ACP `initialize`+`session/new` (no LLM turn, child reaped, scratch removed in `finally`). Never touches real `~/.dsh`.
 
-## Verified install commands (`dsh 0.4.0-rc.2`)
+## Verified install commands
 
-Preflight (`plugin-manager/src/operations.ts`): `namedSpecManifest` checks `engines.dsh` before pnpm only for `path` specs (dirs with `package.json`, incl. `link:<dir>`); local `.tgz` paths return `undefined` there, install via pnpm as `file:` tarballs, and face dsh's post-install compatibility check. All commands below ran offline with exit 0 and appended `"dsh-external-agent"` to profile `dsh.profile.bundles`:
+Current `engines` (`dsh >=0.4.0-rc.2 <0.5.0`, node `^24.22.3 || >=26.13.1`), `exports` and 10 `"*"` `peerDependencies` apply across the range; devDeps (`@deepseek-ai/dsh-*` `0.4.1-alpha.1`, `@deepseek-ai/cordis` `4.3.1-alpha.3`) pass offline typecheck/test/build/stage and smoke (`--no-real-dsh`). Commands below belong to the historical v0.1.0 verification environment (`dsh 0.4.0-rc.2` host): all ran offline with exit 0 and appended `"dsh-external-agent"` to profile `dsh.profile.bundles`.
+
+Preflight (`plugin-manager/src/operations.ts`): `namedSpecManifest` checks `engines.dsh` before pnpm only for `path` specs (dirs with `package.json`, incl. `link:<dir>`); local `.tgz` paths install via pnpm as `file:` tarballs with post-install compatibility check.
 
 ```bash
 # Linked staged dir (pnpm saves link: dependency)
