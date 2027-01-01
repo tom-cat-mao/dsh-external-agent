@@ -63,6 +63,8 @@ npm run stage        # 生成 dist-dsh-plugin/
 npm run smoke        # 离线冒烟（默认含真实 dsh --dump-config/ACP 离线检查，--no-real-dsh 跳过）
 ```
 
+开发依赖基线已在 `@deepseek-ai/dsh-*` `0.4.1-alpha.1` + `@deepseek-ai/cordis` `4.3.1-alpha.3` 下通过离线验证（`npm run typecheck`、`npm test`、`npm run build`、`npm run stage`、`npm run smoke -- --no-real-dsh`）；`engines.dsh` 仍为 `>=0.4.0-rc.2 <0.5.0`，上述真实模型联调版本不变。
+
 文档：[AGENTS.md](AGENTS.md) · [docs/architecture.md](docs/architecture.md) · [docs/host-plugin.md](docs/host-plugin.md) · [docs/fleet.md](docs/fleet.md) · [docs/adapters.md](docs/adapters.md) · [docs/capabilities.md](docs/capabilities.md) · [docs/release.md](docs/release.md) · [.agents/notes/](.agents/notes/)
 
 许可证：MIT
