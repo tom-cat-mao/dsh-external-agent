@@ -63,6 +63,8 @@ npm run stage        # dist-dsh-plugin/
 npm run smoke        # offline smoke (+ real-dsh --dump-config/ACP unless --no-real-dsh)
 ```
 
+Dev baseline re-verified offline on `@deepseek-ai/dsh-*` `0.4.1-alpha.1` + `@deepseek-ai/cordis` `4.3.1-alpha.3` devDeps via `npm run typecheck`, `npm test`, `npm run build`, `npm run stage` and `npm run smoke -- --no-real-dsh`; `engines.dsh` remains `>=0.4.0-rc.2 <0.5.0` and live model tests above remain on `dsh 0.4.0-rc.2`.
+
 Docs: [AGENTS.md](AGENTS.md) · [docs/architecture.md](docs/architecture.md) · [docs/host-plugin.md](docs/host-plugin.md) · [docs/fleet.md](docs/fleet.md) · [docs/adapters.md](docs/adapters.md) · [docs/capabilities.md](docs/capabilities.md) · [docs/release.md](docs/release.md) · [.agents/notes/](.agents/notes/)
 
 License: MIT
