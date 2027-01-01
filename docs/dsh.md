@@ -1,6 +1,6 @@
 # Child dsh target
 
-Contract for delegating to a child DeepSeek Harness CLI (`agent: "dsh"`) from a host running this plugin. Child launch lives in `src/dsh-launch.ts` and `src/adapters.ts`; plugin-as-host packaging is separate ([host-plugin.md](host-plugin.md)). Verified against `dsh 0.4.0-rc.2`.
+Contract for delegating to a child DeepSeek Harness CLI (`agent: "dsh"`) from a host running this plugin. Child launch lives in `src/dsh-launch.ts` and `src/adapters.ts`; plugin-as-host packaging is separate ([host-plugin.md](host-plugin.md)). Protocol and live child model turns verified on `dsh 0.4.0-rc.2`; offline typecheck/unit-test/build baseline also verified on `@deepseek-ai/dsh-*` `0.4.1-alpha.1` devDeps.
 
 ## Transport and shared home
 
@@ -45,4 +45,4 @@ Context tokens/window come from ACP usage updates and are never faked. Child `ds
 
 ## Verification boundary
 
-Offline checks cover overlay `--dump-config` composition, disable overlay, anchor refusal logic and ACP `initialize` + `session/new` handshakes with zero model prompts. Live child `dsh` LLM turns require working model credentials/endpoints in the runtime dsh home and sit outside `npm test`.
+Offline checks cover overlay `--dump-config` composition, disable overlay, anchor refusal logic and ACP `initialize` + `session/new` handshakes with zero model prompts; `npm test` and `npm run smoke -- --no-real-dsh` pass on `@deepseek-ai/dsh-*` `0.4.1-alpha.1` devDeps within `engines.dsh` `>=0.4.0-rc.2 <0.5.0`. Live child `dsh` LLM turns were verified on `dsh 0.4.0-rc.2`; new live runs require working model credentials/endpoints in the runtime dsh home and sit outside `npm test`.
